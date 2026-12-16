@@ -1,0 +1,12 @@
+name: Feature idea
+description: Something Mindora could do. A title is enough; details can come at triage.
+labels: [feature]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What and why
+      description: Optional. What would you like to do, and what for?
+      placeholder: When I review on my phone, I'd like to…
+    validations:
+      required: false

@@ -138,11 +138,46 @@ Navigation: **Today** · **Review** · **Domains** · **Notes** · **Progress**.
 
 ## Roadmap
 
+The phases below give the direction. The detailed backlog (features, bugs, ideas) lives in GitHub
+Issues, with one milestone per increment: see [Planning and backlog](#planning-and-backlog).
+
 | Phase | Scope | Exit criterion |
 |---|---|---|
-| 0. Walking skeleton | Repository, CI, Spring Boot + React + PostgreSQL running locally, one end-to-end feature | `docker compose up` + app start gives a working page backed by the database |
-| 1. MVP | Bahasa Indonesia assessment first, then: content import (domains become read-only in the app), learning paths, Markdown lessons, flashcards with FSRS, Today screen, activity log, notes | Two weeks of real daily use |
+| 0. Walking skeleton | Repository, CI, Spring Boot + React + PostgreSQL running locally, one end-to-end feature | Done |
+| 1. MVP | The increments below, in this order | Two weeks of real daily use, from the iPhone |
 | 2. Knowledge | Skills, assessments, quizzes and exercises, measured mastery, weakness signals | The dashboard shows actual weaknesses |
 | 3. Second domain | A second domain and its first specialized tool | Added without touching the core (verified by module tests) |
-| 4. Deployment and mobility | Hosting, authentication, PWA on iPhone, then optionally offline review and reminders | Daily use from the iPhone, synchronized with the laptop |
-| 5. AI assistance (optional) | Card generation from lessons, flagged `AI_GENERATED` and reviewed before activation | — |
+| 4. Mobility extras | Offline review with synchronization, review reminders | Reviews work without network and sync back |
+| 5. AI assistance (optional) | Card generation from lessons, reviewed before activation | — |
+
+Deployment was moved into the MVP: daily review and quick capture both happen on the phone, which
+cannot reach an application that only runs on the laptop.
+
+| MVP increment | Scope | Status |
+|---|---|---|
+| 1.1 Content import | Domains, paths, lessons and decks imported from the content repository; read-only domain pages | Done |
+| 1.2 Lessons | Lesson reader, marking a lesson as done, `app_user` and lesson progress | Next |
+| 1.3 Review | FSRS scheduler, review sessions, review log | |
+| 1.4 Deployment | Hosting choice, authentication, HTTPS, database backups, PWA installed on the iPhone | |
+| 1.5 Quick capture | Add a card to any domain's inbox deck from the phone or the laptop in a few seconds; captured cards are personal data, reviewable at once | |
+| 1.6 Today | Daily screen (cards due, next step of each path) and activity log | |
+| 1.7 Notes | Notes linked to domains and lessons | |
+
+## Planning and backlog
+
+GitHub is the single place where work is planned, so that an idea can be captured from the phone
+(GitHub Mobile) as easily as from the laptop:
+
+- **Issues** hold every feature idea and bug, written with short issue forms. An idea only needs a
+  title: it is refined when it is triaged.
+- **Labels** give the type (`feature`, `bug`, `chore`) and the area (`backend`, `frontend`, `content`).
+- **Milestones** match the increments above. An issue gets a milestone when it is planned, and stays
+  without one while it is only an idea.
+- **A project board** shows the flow: *Inbox* → *Next* → *In progress* → *Done*. New issues land in
+  *Inbox* and are triaged together before each increment.
+- **Pull requests**: each increment is developed on a branch and merged through a pull request that
+  closes its issues, once CI is green.
+
+Personal learning requests (a word to turn into a card, a topic for a lesson) are not features: they
+go to the issues of the private content repository, so that nothing personal appears in the public
+one. Until quick capture exists (1.5), a pinned *Card inbox* issue there collects new words as comments.
