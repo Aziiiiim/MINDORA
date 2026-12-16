@@ -58,7 +58,7 @@ repository's Git history keeps every previous version of the path.
 
 ## Data model
 
-Implemented so far: the catalog, `app_user` and `lesson_progress`. The rest is the target for the next phases.
+Implemented so far: the catalog, `app_user`, `lesson_progress`, `card_state` and `review_log`. The rest is the target for the next phases.
 
 ```
 ── Identity ──
@@ -81,8 +81,8 @@ assessment          (id, user_id, domain_id, taken_at, background, goals, target
 
 ── Learner state and history ──
 lesson_progress     (user_id, lesson_id, completed_at)
-card_state          (user_id, card_id, stability, difficulty, due_at, reps, lapses, state)
-review_log          (id, user_id, card_id, rating, reviewed_at, elapsed_ms)     -- append-only
+card_state          (user_id, card_id, direction, phase, step, stability, difficulty, due_at, last_reviewed_at, introduced_at)
+review_log          (id, user_id, card_id, direction, rating, reviewed_at, duration_ms)  -- append-only
 activity_event      (id, user_id, type, ref_type, ref_id, occurred_at, duration) -- append-only
 note                (id, user_id, domain_id, lesson_id, body)
 goal                (id, user_id, domain_id, title, target, due_date, status)
@@ -158,8 +158,8 @@ cannot reach an application that only runs on the laptop.
 |---|---|---|
 | 1.1 Content import | Domains, paths, lessons and decks imported from the content repository; read-only domain pages | Done |
 | 1.2 Lessons | Lesson reader, marking a lesson as done, `app_user` and lesson progress | Done |
-| 1.3 Review | FSRS scheduler, review sessions, review log | Next |
-| 1.4 Deployment | Hosting choice, authentication, HTTPS, database backups, PWA installed on the iPhone | |
+| 1.3 Review | FSRS scheduler, review sessions, review log | Done |
+| 1.4 Deployment | Hosting choice, authentication, HTTPS, database backups, PWA installed on the iPhone | Next |
 | 1.5 Quick capture | Add a card to any domain's inbox deck from the phone or the laptop in a few seconds; captured cards are personal data, reviewable at once | |
 | 1.6 Today | Daily screen (cards due, next step of each path) and activity log | |
 | 1.7 Notes | Notes linked to domains and lessons | |

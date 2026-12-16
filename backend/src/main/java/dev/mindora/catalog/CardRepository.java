@@ -11,6 +11,8 @@ interface CardRepository extends JpaRepository<Card, UUID> {
 
 	List<Card> findByDeckId(UUID deckId);
 
+	List<Card> findByDeckIdInAndArchivedAtIsNullOrderByPositionAsc(Collection<UUID> deckIds);
+
 	@Query("""
 			select c.deckId as deckId, count(c) as cardCount
 			from Card c

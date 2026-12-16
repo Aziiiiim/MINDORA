@@ -15,7 +15,8 @@ import org.springframework.context.annotation.Import;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "mindora.content.dir=" + IntegrationTest.EXAMPLE_CONTENT)
+@SpringBootTest(properties = { "mindora.content.dir=" + IntegrationTest.EXAMPLE_CONTENT,
+		"mindora.review.time-zone=UTC" })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public @interface IntegrationTest {

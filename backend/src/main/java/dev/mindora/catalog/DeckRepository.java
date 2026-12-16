@@ -9,4 +9,6 @@ interface DeckRepository extends JpaRepository<Deck, UUID> {
 
 	List<Deck> findByDomainId(UUID domainId);
 
+	List<Deck> findByDomainIdAndArchivedAtIsNullOrderByTitleAsc(UUID domainId);
+
 }

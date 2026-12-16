@@ -72,6 +72,10 @@ class Card {
 		return id;
 	}
 
+	UUID getDeckId() {
+		return deckId;
+	}
+
 	String getExternalId() {
 		return externalId;
 	}
