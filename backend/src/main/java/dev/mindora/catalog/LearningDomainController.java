@@ -26,8 +26,11 @@ class LearningDomainController {
 
 	private final LearningDomainService service;
 
-	LearningDomainController(LearningDomainService service) {
+	private final LessonCatalog lessons;
+
+	LearningDomainController(LearningDomainService service, LessonCatalog lessons) {
 		this.service = service;
+		this.lessons = lessons;
 	}
 
 	@GetMapping
@@ -38,6 +41,21 @@ class LearningDomainController {
 	@GetMapping("/{slug}")
 	LearningDomainDetailResponse get(@PathVariable String slug) {
 		return LearningDomainDetailResponse.from(service.getDetail(slug));
+	}
+
+	@GetMapping("/{slug}/lessons/{lessonId}")
+	LessonResponse getLesson(@PathVariable String slug, @PathVariable String lessonId) {
+		return LessonResponse.from(lessons.read(slug, lessonId));
+	}
+
+	/** A lesson and the domain it belongs to; {@code body} is Markdown. */
+	record LessonResponse(String id, String title, String body, String domainSlug, String domainName) {
+
+		static LessonResponse from(LessonCatalog.LessonView view) {
+			return new LessonResponse(view.lesson().getExternalId(), view.lesson().getTitle(), view.lesson().getBody(),
+					view.domain().getSlug(), view.domain().getName());
+		}
+
 	}
 
 	record LearningDomainResponse(String slug, String name,

@@ -58,7 +58,7 @@ repository's Git history keeps every previous version of the path.
 
 ## Data model
 
-Implemented so far: the catalog. The rest is the target for the next phases.
+Implemented so far: the catalog, `app_user` and `lesson_progress`. The rest is the target for the next phases.
 
 ```
 ── Identity ──
@@ -107,7 +107,8 @@ with a React single-page application ([ADR 0002](adr/0002-technology-stack.md)).
 | Module | Responsibility |
 |---|---|
 | `catalog` | Domains, learning paths, lessons, decks and cards; content import |
-| `progress` | *(1.2)* Lesson completion and progress through paths |
+| `identity` | The current user (`CurrentUser`); a single seeded user until authentication arrives |
+| `progress` | Lessons marked as done; reads the catalog, which never depends on it |
 | `review` | Spaced repetition scheduling (FSRS), review sessions, review log |
 | `notes` | Personal notes linked to domains and content items |
 | `activity` | Learning history, streaks, statistics |
@@ -156,8 +157,8 @@ cannot reach an application that only runs on the laptop.
 | MVP increment | Scope | Status |
 |---|---|---|
 | 1.1 Content import | Domains, paths, lessons and decks imported from the content repository; read-only domain pages | Done |
-| 1.2 Lessons | Lesson reader, marking a lesson as done, `app_user` and lesson progress | Next |
-| 1.3 Review | FSRS scheduler, review sessions, review log | |
+| 1.2 Lessons | Lesson reader, marking a lesson as done, `app_user` and lesson progress | Done |
+| 1.3 Review | FSRS scheduler, review sessions, review log | Next |
 | 1.4 Deployment | Hosting choice, authentication, HTTPS, database backups, PWA installed on the iPhone | |
 | 1.5 Quick capture | Add a card to any domain's inbox deck from the phone or the laptop in a few seconds; captured cards are personal data, reviewable at once | |
 | 1.6 Today | Daily screen (cards due, next step of each path) and activity log | |

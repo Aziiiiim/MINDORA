@@ -1,10 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
 
 export type LearningDomain = components['schemas']['LearningDomainResponse']
 export type LearningDomainDetail = components['schemas']['LearningDomainDetailResponse']
 export type PathStep = components['schemas']['PathStepResponse']
+export type Lesson = components['schemas']['LessonResponse']
+export type DomainProgress = components['schemas']['DomainProgressResponse']
 
 /** Domains are read-only here: they come from the content repository, imported by the backend. */
 export function useDomains() {
@@ -18,5 +20,57 @@ export function useDomain(slug: string) {
   return useQuery({
     queryKey: ['domains', slug],
     queryFn: () => unwrap(api.GET('/api/domains/{slug}', { params: { path: { slug } } })),
+  })
+}
+
+export function useLesson(slug: string, lessonId: string) {
+  return useQuery({
+    queryKey: ['domains', slug, 'lessons', lessonId],
+    queryFn: () =>
+      unwrap(api.GET('/api/domains/{slug}/lessons/{lessonId}', { params: { path: { slug, lessonId } } })),
+  })
+}
+
+const progressKey = (slug: string) => ['progress', slug]
+
+export function useProgress(slug: string) {
+  return useQuery({
+    queryKey: progressKey(slug),
+    queryFn: () => unwrap(api.GET('/api/domains/{slug}/progress', { params: { path: { slug } } })),
+  })
+}
+
+/**
+ * Marks a lesson as done or not done. The change shows at once and is rolled back if the server
+ * refuses it.
+ */
+export function useSetLessonDone(slug: string, lessonId: string) {
+  const queryClient = useQueryClient()
+  const key = progressKey(slug)
+
+  return useMutation({
+    mutationFn: async (done: boolean) => {
+      const params = { params: { path: { slug, lessonId } } }
+      await unwrap(
+        done
+          ? api.PUT('/api/domains/{slug}/lessons/{lessonId}/completion', params)
+          : api.DELETE('/api/domains/{slug}/lessons/{lessonId}/completion', params),
+      )
+    },
+    onMutate: async (done) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<DomainProgress>(key)
+      if (previous) {
+        const others = previous.completedLessons.filter((id) => id !== lessonId)
+        queryClient.setQueryData<DomainProgress>(key, {
+          completedLessons: done ? [...others, lessonId] : others,
+        })
+      }
+      return { previous }
+    },
+    onError: (_error, _done, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous)
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   })
 }

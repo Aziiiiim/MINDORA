@@ -7,12 +7,12 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import dev.mindora.IntegrationTest;
-import dev.mindora.catalog.content.ContentReader;
 import dev.mindora.catalog.content.ContentSnapshot;
 
 /**
@@ -28,14 +28,14 @@ class LearningDomainApiIntegrationTests {
 	private JdbcTemplate jdbc;
 
 	@Autowired
-	private ContentReader reader;
+	private ApplicationContext context;
 
 	@Autowired
 	private ContentImporter importer;
 
 	@BeforeEach
 	void importExampleContent() {
-		CatalogTestData.importExampleContent(jdbc, reader, importer);
+		CatalogTestData.resetToExampleContent(jdbc, context);
 	}
 
 	@Test
@@ -83,6 +83,30 @@ class LearningDomainApiIntegrationTests {
 			.bodyJson()
 			.extractingPath("$.detail")
 			.isEqualTo("No learning domain with slug 'unknown'.");
+	}
+
+	@Test
+	void servesALessonWithItsMarkdownBody() {
+		var json = assertThat(mvc.get().uri("/api/domains/spanish-example/lessons/greetings")).hasStatusOk().bodyJson();
+
+		json.extractingPath("$.id").isEqualTo("greetings");
+		json.extractingPath("$.title").isEqualTo("Greetings");
+		json.extractingPath("$.body")
+			.isEqualTo("Use **hola** at any time of the day, and **buenos días** in the morning.");
+		json.extractingPath("$.domainSlug").isEqualTo("spanish-example");
+		json.extractingPath("$.domainName").isEqualTo("Spanish (example)");
+	}
+
+	@Test
+	void returnsNotFoundForUnknownOrArchivedLessons() {
+		assertThat(mvc.get().uri("/api/domains/spanish-example/lessons/unknown")).hasStatus(HttpStatus.NOT_FOUND)
+			.bodyJson()
+			.extractingPath("$.detail")
+			.isEqualTo("No lesson 'unknown' in domain 'spanish-example'.");
+
+		jdbc.update("update lesson set archived_at = now() where external_id = 'greetings'");
+
+		assertThat(mvc.get().uri("/api/domains/spanish-example/lessons/greetings")).hasStatus(HttpStatus.NOT_FOUND);
 	}
 
 	@Test

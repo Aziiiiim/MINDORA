@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { server } from '@/test/server'
 import { renderPage } from '@/test/render'
 import type { LearningDomainDetail } from './api'
@@ -34,11 +34,17 @@ const bahasa: LearningDomainDetail = {
   ],
 }
 
+function withProgress(completedLessons: string[]) {
+  server.use(http.get('*/api/domains/:slug/progress', () => HttpResponse.json({ completedLessons })))
+}
+
 function openDomainPage(slug: string) {
   renderPage(<DomainPage />, { path: '/domains/:slug', url: `/domains/${slug}` })
 }
 
 describe('DomainPage', () => {
+  beforeEach(() => withProgress([]))
+
   it('shows the learning path, module by module, in order', async () => {
     server.use(http.get('*/api/domains/bahasa-indonesia', () => HttpResponse.json(bahasa)))
 
@@ -62,6 +68,29 @@ describe('DomainPage', () => {
     expect(lesson).toHaveTextContent('Lesson')
     expect(screen.getByText('First sentences').closest('li')).toHaveTextContent('38 cards')
     expect(screen.getByText('Questions').closest('li')).toHaveTextContent('1 card')
+  })
+
+  it('links each lesson to its reader and marks the lessons that are done', async () => {
+    server.use(http.get('*/api/domains/bahasa-indonesia', () => HttpResponse.json(bahasa)))
+    withProgress(['m1-pronouns'])
+
+    openDomainPage('bahasa-indonesia')
+
+    const lesson = await screen.findByRole('link', { name: /Je, tu, nous/ })
+    expect(lesson).toHaveAttribute('href', '/domains/bahasa-indonesia/lessons/m1-pronouns')
+    expect(await within(lesson).findByText('Done')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /First sentences/ })).not.toBeInTheDocument()
+  })
+
+  it('still shows the path when progress cannot be loaded', async () => {
+    server.use(
+      http.get('*/api/domains/bahasa-indonesia', () => HttpResponse.json(bahasa)),
+      http.get('*/api/domains/bahasa-indonesia/progress', () => HttpResponse.error()),
+    )
+
+    openDomainPage('bahasa-indonesia')
+
+    expect(await screen.findByRole('link', { name: /Je, tu, nous/ })).toHaveTextContent('Lesson')
   })
 
   it('explains that a domain has no path yet', async () => {
