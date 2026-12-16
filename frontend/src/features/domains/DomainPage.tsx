@@ -1,8 +1,8 @@
-import { ArrowLeft, BookOpen, Layers } from 'lucide-react'
+import { ArrowLeft, BookOpen, CircleCheck, Layers } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/client'
 import { QueryError } from '@/components/QueryError'
-import { useDomain, type LearningDomainDetail, type PathStep } from './api'
+import { useDomain, useProgress, type LearningDomainDetail, type PathStep } from './api'
 import { spineColor } from './domainColor'
 
 export function DomainPage() {
@@ -38,6 +38,9 @@ export function DomainPage() {
 
 function DomainOverview({ domain }: { domain: LearningDomainDetail }) {
   const color = spineColor(domain.slug)
+  // Progress is secondary here: if it fails to load, the path is still shown, without checkmarks.
+  const progress = useProgress(domain.slug)
+  const completed = new Set(progress.data?.completedLessons)
 
   return (
     <>
@@ -74,7 +77,12 @@ function DomainOverview({ domain }: { domain: LearningDomainDetail }) {
                 {/* The path line takes the domain's colour, like the spine it belongs to. */}
                 <ol className="grid border-l-2 pl-4" style={{ borderColor: color }}>
                   {module.steps.map((step) => (
-                    <PathStepRow key={`${step.type}-${step.id}`} step={step} />
+                    <PathStepRow
+                      key={`${step.type}-${step.id}`}
+                      step={step}
+                      domainSlug={domain.slug}
+                      done={step.type === 'LESSON' && completed.has(step.id)}
+                    />
                   ))}
                 </ol>
               </li>
@@ -86,17 +94,38 @@ function DomainOverview({ domain }: { domain: LearningDomainDetail }) {
   )
 }
 
-function PathStepRow({ step }: { step: PathStep }) {
-  const isLesson = step.type === 'LESSON'
-  const Icon = isLesson ? BookOpen : Layers
+type PathStepRowProps = { step: PathStep; domainSlug: string; done: boolean }
+
+function PathStepRow({ step, domainSlug, done }: PathStepRowProps) {
+  if (step.type === 'DECK') {
+    // Decks become reviewable in increment 1.3; until then they are listed, not linked.
+    return (
+      <li className="flex items-center gap-3 border-b py-3 last:border-b-0">
+        <Layers aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        <span className="flex-1">{step.title}</span>
+        <span className="shrink-0 text-sm text-muted-foreground">
+          {step.cardCount} {step.cardCount === 1 ? 'card' : 'cards'}
+        </span>
+      </li>
+    )
+  }
 
   return (
-    <li className="flex items-center gap-3 border-b py-3 last:border-b-0">
-      <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-      <span className="flex-1">{step.title}</span>
-      <span className="shrink-0 text-sm text-muted-foreground">
-        {isLesson ? 'Lesson' : `${step.cardCount} ${step.cardCount === 1 ? 'card' : 'cards'}`}
-      </span>
+    <li className="border-b last:border-b-0">
+      <Link
+        to={`/domains/${domainSlug}/lessons/${step.id}`}
+        className="-mx-2 flex items-center gap-3 rounded-md px-2 py-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {done ? (
+          <CircleCheck aria-hidden className="size-5 shrink-0 text-primary" />
+        ) : (
+          <BookOpen aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        )}
+        <span className="flex-1">{step.title}</span>
+        <span className={done ? 'shrink-0 text-sm font-semibold text-primary' : 'shrink-0 text-sm text-muted-foreground'}>
+          {done ? 'Done' : 'Lesson'}
+        </span>
+      </Link>
     </li>
   )
 }

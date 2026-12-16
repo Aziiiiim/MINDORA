@@ -34,7 +34,7 @@ export function AppShell() {
         </nav>
       </aside>
 
-      <div className="flex min-h-dvh flex-col">
+      <div className="flex min-h-dvh min-w-0 flex-col">
         <header className="px-5 pt-5 md:hidden">
           <Wordmark />
         </header>

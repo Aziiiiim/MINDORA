@@ -6,11 +6,8 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.ErrorResponseException;
 
 import dev.mindora.catalog.CardRepository.DeckCardCount;
 
@@ -48,12 +45,13 @@ class LearningDomainService {
 		return domains.findAllByArchivedAtIsNullOrderByNameAsc();
 	}
 
+	LearningDomain getActiveDomain(String slug) {
+		return domains.findBySlugAndArchivedAtIsNull(slug)
+			.orElseThrow(() -> CatalogErrors.notFound("No learning domain with slug '%s'.".formatted(slug)));
+	}
+
 	DomainDetail getDetail(String slug) {
-		LearningDomain domain = domains.findBySlugAndArchivedAtIsNull(slug)
-			.orElseThrow(() -> new ErrorResponseException(HttpStatus.NOT_FOUND,
-					ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
-							"No learning domain with slug '%s'.".formatted(slug)),
-					null));
+		LearningDomain domain = getActiveDomain(slug);
 		List<PathDetail> pathDetails = paths.findByDomainIdAndArchivedAtIsNullOrderByTitleAsc(domain.getId())
 			.stream()
 			.map(this::toDetail)

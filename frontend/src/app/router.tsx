@@ -1,6 +1,7 @@
 import { createBrowserRouter, Link, type RouteObject } from 'react-router'
 import { DomainPage } from '@/features/domains/DomainPage'
 import { DomainsPage } from '@/features/domains/DomainsPage'
+import { LessonPage } from '@/features/domains/LessonPage'
 import { PlannedPage } from '@/features/placeholders/PlannedPage'
 import { AppShell } from './AppShell'
 
@@ -36,6 +37,7 @@ export const routes: RouteObject[] = [
       },
       { path: 'domains', element: <DomainsPage /> },
       { path: 'domains/:slug', element: <DomainPage /> },
+      { path: 'domains/:slug/lessons/:lessonId', element: <LessonPage /> },
       {
         path: 'notes',
         element: (
