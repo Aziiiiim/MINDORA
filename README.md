@@ -7,7 +7,8 @@ learning engine.
 The first domains are Bahasa Indonesia, Software Engineering, Finance & Trading, and Islam & Qur'an.
 New domains are data, not code: adding one never requires changes to the core platform.
 
-> **Status:** Phase 0, walking skeleton. Domains can be created and listed end to end.
+> **Status:** Phase 1 in progress. Content (domains, learning paths, lessons, cards) is imported from
+> files and browsable in the app.
 > See the [roadmap](docs/architecture.md#roadmap).
 
 ## Tech stack
@@ -48,11 +49,20 @@ mindora/
 
 Maven does not need to be installed: the backend uses the Maven Wrapper.
 
+### Content
+
+Learning content is not authored in the app: it lives in Markdown and YAML files in a separate,
+private repository, imported by the backend when it starts ([ADR 0004](docs/adr/0004-content-as-code-import.md)).
+By default the backend looks for `../mindora-content` next to this repository; set
+`mindora.content.dir` to change it. Without it, the app starts empty.
+
+[`content-example/`](content-example) shows the format and is used by the tests.
+
 ### Run locally
 
 ```bash
 # Terminal 1: backend on http://127.0.0.1:8080
-# Starts PostgreSQL from compose.yaml automatically and applies database migrations.
+# Starts PostgreSQL from compose.yaml, applies database migrations and imports the content.
 cd backend
 ./mvnw spring-boot:run
 
@@ -88,10 +98,3 @@ specification. After changing an endpoint, start the backend and run:
 cd frontend
 npm run generate:api
 ```
-
-## Learning content
-
-Content quality matters as much as code quality: every learning item records its provenance
-(verified reference, scholarly source, AI-generated explanation, personal note…), and Islamic content
-distinguishes Qur'anic text, hadith, scholarly interpretation and personal explanations.
-See [ADR 0004](docs/adr/0004-content-as-code-import.md).

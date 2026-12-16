@@ -1,9 +1,10 @@
 package dev.mindora.catalog;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -11,59 +12,109 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.ErrorResponseException;
 
+import dev.mindora.catalog.CardRepository.DeckCardCount;
+
+/** Read access to domains and their learning paths. Content is written only by the {@link ContentImporter}. */
 @Service
 @Transactional(readOnly = true)
 class LearningDomainService {
 
-	private final LearningDomainRepository repository;
+	private final LearningDomainRepository domains;
 
-	private final Clock clock;
+	private final LearningPathRepository paths;
 
-	LearningDomainService(LearningDomainRepository repository, Clock clock) {
-		this.repository = repository;
-		this.clock = clock;
+	private final PathModuleRepository modules;
+
+	private final PathItemRepository items;
+
+	private final LessonRepository lessons;
+
+	private final DeckRepository decks;
+
+	private final CardRepository cards;
+
+	LearningDomainService(LearningDomainRepository domains, LearningPathRepository paths, PathModuleRepository modules,
+			PathItemRepository items, LessonRepository lessons, DeckRepository decks, CardRepository cards) {
+		this.domains = domains;
+		this.paths = paths;
+		this.modules = modules;
+		this.items = items;
+		this.lessons = lessons;
+		this.decks = decks;
+		this.cards = cards;
 	}
 
 	List<LearningDomain> findAll() {
-		return repository.findAllByOrderByNameAsc();
+		return domains.findAllByArchivedAtIsNullOrderByNameAsc();
 	}
 
-	LearningDomain getBySlug(String slug) {
-		return repository.findBySlug(slug)
-			.orElseThrow(() -> problem(HttpStatus.NOT_FOUND, "No learning domain with slug '%s'.".formatted(slug)));
+	DomainDetail getDetail(String slug) {
+		LearningDomain domain = domains.findBySlugAndArchivedAtIsNull(slug)
+			.orElseThrow(() -> new ErrorResponseException(HttpStatus.NOT_FOUND,
+					ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
+							"No learning domain with slug '%s'.".formatted(slug)),
+					null));
+		List<PathDetail> pathDetails = paths.findByDomainIdAndArchivedAtIsNullOrderByTitleAsc(domain.getId())
+			.stream()
+			.map(this::toDetail)
+			.toList();
+		return new DomainDetail(domain, pathDetails);
 	}
 
-	/**
-	 * Creates a domain whose slug is derived from its name.
-	 * <p>
-	 * The uniqueness check gives a clear error in the normal case. Two concurrent requests could
-	 * still pass it; the database unique constraint then rejects the second one, which is acceptable
-	 * for a single-user application.
-	 */
-	@Transactional
-	LearningDomain create(String name, String description) {
-		String trimmedName = name.strip();
-		String slug = Slugs.from(trimmedName);
-		if (slug.isEmpty()) {
-			throw problem(HttpStatus.BAD_REQUEST, "The name must contain at least one Latin letter or digit.");
-		}
-		if (repository.existsBySlug(slug)) {
-			throw problem(HttpStatus.CONFLICT, "A learning domain with slug '%s' already exists.".formatted(slug));
-		}
-		return repository.save(new LearningDomain(slug, trimmedName, blankToNull(description), now()));
+	/** Loads a path's structure with a fixed number of queries, whatever its size. */
+	private PathDetail toDetail(LearningPath path) {
+		List<PathModule> pathModules = modules.findByPathIdOrderByPositionAsc(path.getId());
+		List<PathItem> pathItems = items
+			.findByModuleIdInOrderByPositionAsc(pathModules.stream().map(PathModule::getId).toList());
+
+		Map<UUID, Lesson> lessonsById = byId(
+				lessons.findAllById(pathItems.stream().map(PathItem::getLessonId).filter(id -> id != null).toList()),
+				Lesson::getId);
+		List<UUID> deckIds = pathItems.stream().map(PathItem::getDeckId).filter(id -> id != null).toList();
+		Map<UUID, Deck> decksById = byId(decks.findAllById(deckIds), Deck::getId);
+		Map<UUID, Long> cardCounts = cards.countActiveCardsByDeck(deckIds)
+			.stream()
+			.collect(Collectors.toMap(DeckCardCount::getDeckId, DeckCardCount::getCardCount));
+
+		Map<UUID, List<PathItem>> itemsByModule = pathItems.stream()
+			.collect(Collectors.groupingBy(PathItem::getModuleId));
+		List<ModuleDetail> moduleDetails = pathModules.stream().map(module -> {
+			List<StepDetail> steps = itemsByModule.getOrDefault(module.getId(), List.of()).stream().map(item -> {
+				if (item.getLessonId() != null) {
+					Lesson lesson = lessonsById.get(item.getLessonId());
+					return new StepDetail(StepType.LESSON, lesson.getExternalId(), lesson.getTitle(), null);
+				}
+				Deck deck = decksById.get(item.getDeckId());
+				return new StepDetail(StepType.DECK, deck.getExternalId(), deck.getTitle(),
+						cardCounts.getOrDefault(deck.getId(), 0L).intValue());
+			}).toList();
+			return new ModuleDetail(module.getExternalId(), module.getTitle(), steps);
+		}).toList();
+
+		return new PathDetail(path.getExternalId(), path.getTitle(), path.getDescription(), moduleDetails);
 	}
 
-	/** PostgreSQL stores timestamps with microsecond precision: truncate so the returned value matches the stored one. */
-	private Instant now() {
-		return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+	private static <T> Map<UUID, T> byId(List<T> entities, Function<T, UUID> id) {
+		return entities.stream().collect(Collectors.toMap(id, Function.identity()));
 	}
 
-	private static String blankToNull(String value) {
-		return value == null || value.isBlank() ? null : value.strip();
+	record DomainDetail(LearningDomain domain, List<PathDetail> paths) {
 	}
 
-	private static ErrorResponseException problem(HttpStatus status, String detail) {
-		return new ErrorResponseException(status, ProblemDetail.forStatusAndDetail(status, detail), null);
+	record PathDetail(String id, String title, String description, List<ModuleDetail> modules) {
+	}
+
+	record ModuleDetail(String id, String title, List<StepDetail> steps) {
+	}
+
+	/** {@code cardCount} is set for decks only. */
+	record StepDetail(StepType type, String id, String title, Integer cardCount) {
+	}
+
+	enum StepType {
+
+		LESSON, DECK
+
 	}
 
 }

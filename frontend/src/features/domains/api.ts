@@ -1,23 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
 
 export type LearningDomain = components['schemas']['LearningDomainResponse']
-export type CreateLearningDomain = components['schemas']['CreateLearningDomainRequest']
+export type LearningDomainDetail = components['schemas']['LearningDomainDetailResponse']
+export type PathStep = components['schemas']['PathStepResponse']
 
-const domainsKey = ['domains'] as const
-
+/** Domains are read-only here: they come from the content repository, imported by the backend. */
 export function useDomains() {
   return useQuery({
-    queryKey: domainsKey,
+    queryKey: ['domains'],
     queryFn: () => unwrap(api.GET('/api/domains')),
   })
 }
 
-export function useCreateDomain() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (body: CreateLearningDomain) => unwrap(api.POST('/api/domains', { body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: domainsKey }),
+export function useDomain(slug: string) {
+  return useQuery({
+    queryKey: ['domains', slug],
+    queryFn: () => unwrap(api.GET('/api/domains/{slug}', { params: { path: { slug } } })),
   })
 }

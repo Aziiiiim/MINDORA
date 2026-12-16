@@ -1,0 +1,15 @@
+id: greetings-cards
+title: Greetings
+directions: both
+
+cards:
+  - id: hola
+    front: Hola.
+    back: Hello.
+  - id: buenos-dias
+    front: Buenos días.
+    back: Good morning.
+    note: Used until around noon.
+  - id: gracias
+    front: Gracias.
+    back: Thank you.

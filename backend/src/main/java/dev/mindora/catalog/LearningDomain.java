@@ -12,11 +12,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * A field of knowledge the learner studies, such as "Bahasa Indonesia" or "Software Engineering".
+ * A field of knowledge the learner studies, such as "Bahasa Indonesia".
  * <p>
- * Domains are data, not code: adding one never requires a code change (see docs/architecture.md).
- * Named {@code LearningDomain} to avoid confusion with the "domain" of domain-driven design and
- * with the SQL {@code DOMAIN} keyword.
+ * Domains are content: they are defined in the content repository and imported (ADR 0004), and
+ * their slug is the id written in {@code domain.yaml}. Named {@code LearningDomain} to avoid
+ * confusion with the "domain" of domain-driven design and with the SQL {@code DOMAIN} keyword.
  */
 @Entity
 @Table(name = "learning_domain")
@@ -38,15 +38,29 @@ class LearningDomain {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
+	@Column(name = "archived_at")
+	private Instant archivedAt;
+
 	protected LearningDomain() {
 		// Required by JPA
 	}
 
-	LearningDomain(String slug, String name, String description, Instant createdAt) {
+	LearningDomain(String slug, Instant createdAt) {
 		this.slug = Objects.requireNonNull(slug);
+		this.createdAt = Objects.requireNonNull(createdAt);
+	}
+
+	/** Applies the content from the files, restoring the domain if it had been archived. */
+	void update(String name, String description) {
 		this.name = Objects.requireNonNull(name);
 		this.description = description;
-		this.createdAt = Objects.requireNonNull(createdAt);
+		this.archivedAt = null;
+	}
+
+	void archive(Instant when) {
+		if (archivedAt == null) {
+			archivedAt = when;
+		}
 	}
 
 	UUID getId() {
@@ -65,8 +79,8 @@ class LearningDomain {
 		return description;
 	}
 
-	Instant getCreatedAt() {
-		return createdAt;
+	boolean isArchived() {
+		return archivedAt != null;
 	}
 
 }

@@ -2,27 +2,23 @@ package dev.mindora.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jayway.jsonpath.JsonPath;
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-import dev.mindora.TestcontainersConfiguration;
+import dev.mindora.IntegrationTest;
+import dev.mindora.catalog.content.ContentReader;
+import dev.mindora.catalog.content.ContentSnapshot;
 
 /**
- * Exercises the HTTP API end to end against a real PostgreSQL schema created by Flyway.
+ * Exercises the read API end to end, on the repository's example content imported into PostgreSQL.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@IntegrationTest
 class LearningDomainApiIntegrationTests {
 
 	@Autowired
@@ -31,119 +27,68 @@ class LearningDomainApiIntegrationTests {
 	@Autowired
 	private JdbcTemplate jdbc;
 
+	@Autowired
+	private ContentReader reader;
+
+	@Autowired
+	private ContentImporter importer;
+
 	@BeforeEach
-	void cleanDatabase() {
-		jdbc.execute("truncate table learning_domain");
+	void importExampleContent() {
+		CatalogTestData.importExampleContent(jdbc, reader, importer);
 	}
 
 	@Test
-	void createsDomainAndReturnsItsLocation() {
-		MvcTestResult result = create("""
-				{"name": "  Bahasa Indonesia ", "description": "Indonesian language"}
-				""");
+	void listsTheImportedDomains() {
+		var json = assertThat(mvc.get().uri("/api/domains")).hasStatusOk().bodyJson();
 
-		assertThat(result).hasStatus(HttpStatus.CREATED)
-			.hasHeader("Location", "/api/domains/bahasa-indonesia");
-		assertThat(result).bodyJson().extractingPath("$.slug").isEqualTo("bahasa-indonesia");
-		assertThat(result).bodyJson().extractingPath("$.name").isEqualTo("Bahasa Indonesia");
-		assertThat(result).bodyJson().extractingPath("$.id").isNotNull();
-		assertThat(result).bodyJson().extractingPath("$.createdAt").isNotNull();
+		json.extractingPath("$[*].slug").asArray().containsExactly("spanish-example");
+		json.extractingPath("$[0].name").isEqualTo("Spanish (example)");
+		json.extractingPath("$[0].description").isEqualTo("A tiny example domain that documents the content format.");
 	}
 
 	@Test
-	void persistsCreatedDomains() {
-		create("""
-				{"name": "Software Engineering"}
-				""");
+	void describesTheLearningPathOfADomain() {
+		var json = assertThat(mvc.get().uri("/api/domains/spanish-example")).hasStatusOk().bodyJson();
 
-		assertThat(mvc.get().uri("/api/domains/software-engineering")).hasStatusOk()
-			.bodyJson()
-			.extractingPath("$.name")
-			.isEqualTo("Software Engineering");
+		json.extractingPath("$.paths[0].title").isEqualTo("First steps");
+		json.extractingPath("$.paths[0].modules[*].title").asArray().containsExactly("Saying hello", "Counting");
+		json.extractingPath("$.paths[0].modules[0].steps[*].type").asArray().containsExactly("LESSON", "DECK");
+		json.extractingPath("$.paths[0].modules[0].steps[0].id").isEqualTo("greetings");
+		json.extractingPath("$.paths[0].modules[0].steps[0].cardCount").isNull();
+		json.extractingPath("$.paths[0].modules[0].steps[1].title").isEqualTo("Greetings");
+		json.extractingPath("$.paths[0].modules[0].steps[1].cardCount").isEqualTo(3);
 	}
 
 	@Test
-	void returnsTheSameCreationTimestampAsTheStoredOne() throws Exception {
-		MvcTestResult created = create("""
-				{"name": "Software Engineering"}
-				""");
-		String createdAt = JsonPath.read(created.getResponse().getContentAsString(), "$.createdAt");
+	void countsOnlyCardsStillInTheFiles() {
+		jdbc.update("update card set archived_at = now() where external_id = 'gracias'");
 
-		assertThat(mvc.get().uri("/api/domains/software-engineering")).bodyJson()
-			.extractingPath("$.createdAt")
-			.isEqualTo(createdAt);
+		assertThat(mvc.get().uri("/api/domains/spanish-example")).bodyJson()
+			.extractingPath("$.paths[0].modules[0].steps[1].cardCount")
+			.isEqualTo(2);
 	}
 
 	@Test
-	void listsDomainsSortedByName() {
-		create("""
-				{"name": "Software Engineering"}
-				""");
-		create("""
-				{"name": "Bahasa Indonesia"}
-				""");
+	void hidesArchivedDomains() {
+		importer.importContent(new ContentSnapshot(List.of()));
 
-		assertThat(mvc.get().uri("/api/domains")).hasStatusOk()
-			.bodyJson()
-			.extractingPath("$[*].name")
-			.asArray()
-			.containsExactly("Bahasa Indonesia", "Software Engineering");
-	}
-
-	@Test
-	void storesBlankDescriptionAsNull() {
-		MvcTestResult result = create("""
-				{"name": "Finance & Trading", "description": "   "}
-				""");
-
-		assertThat(result).bodyJson().extractingPath("$.description").isNull();
-	}
-
-	@Test
-	void rejectsDomainWhoseSlugAlreadyExists() {
-		create("""
-				{"name": "Islam & Qur'an"}
-				""");
-
-		MvcTestResult duplicate = create("""
-				{"name": "islam & quran"}
-				""");
-
-		assertThat(duplicate).hasStatus(HttpStatus.CONFLICT)
-			.bodyJson()
-			.extractingPath("$.detail")
-			.asString()
-			.contains("islam-quran");
-	}
-
-	@Test
-	void rejectsBlankName() {
-		assertThat(create("""
-				{"name": "  "}
-				""")).hasStatus(HttpStatus.BAD_REQUEST);
-	}
-
-	@Test
-	void rejectsNameWithoutLatinLettersOrDigits() {
-		assertThat(create("""
-				{"name": "القرآن"}
-				""")).hasStatus(HttpStatus.BAD_REQUEST);
-	}
-
-	@Test
-	void rejectsTooLongName() {
-		assertThat(create("""
-				{"name": "%s"}
-				""".formatted("a".repeat(101)))).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(mvc.get().uri("/api/domains")).bodyJson().extractingPath("$").asArray().isEmpty();
+		assertThat(mvc.get().uri("/api/domains/spanish-example")).hasStatus(HttpStatus.NOT_FOUND);
 	}
 
 	@Test
 	void returnsNotFoundForUnknownSlug() {
-		assertThat(mvc.get().uri("/api/domains/unknown")).hasStatus(HttpStatus.NOT_FOUND);
+		assertThat(mvc.get().uri("/api/domains/unknown")).hasStatus(HttpStatus.NOT_FOUND)
+			.bodyJson()
+			.extractingPath("$.detail")
+			.isEqualTo("No learning domain with slug 'unknown'.");
 	}
 
-	private MvcTestResult create(String json) {
-		return mvc.post().uri("/api/domains").contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+	@Test
+	void doesNotAllowCreatingDomainsThroughTheApi() {
+		assertThat(mvc.post().uri("/api/domains").contentType("application/json").content("{\"name\":\"X\"}"))
+			.hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
 	}
 
 }

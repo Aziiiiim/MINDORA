@@ -4,45 +4,51 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-import dev.mindora.TestcontainersConfiguration;
+import dev.mindora.IntegrationTest;
 
 /**
  * Guards the published OpenAPI contract, from which the frontend's TypeScript types are generated.
  * A change here means the frontend client must be regenerated ({@code npm run generate:api}).
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@IntegrationTest
 class LearningDomainOpenApiContractTests {
 
 	@Autowired
 	private MockMvcTester mvc;
 
 	@Test
-	void documentsCreationAsCreatedWithJsonBody() {
+	void documentsResponsesAsJson() {
 		assertThat(mvc.get().uri("/v3/api-docs")).hasStatusOk()
 			.bodyJson()
-			.extractingPath("$.paths['/api/domains'].post.responses['201'].content['application/json']")
+			.extractingPath("$.paths['/api/domains/{slug}'].get.responses['200'].content['application/json']")
 			.isNotNull();
 	}
 
 	@Test
-	void documentsEveryResponsePropertyAsRequiredAndOnlyDescriptionAsNullable() {
-		var schema = assertThat(mvc.get().uri("/v3/api-docs")).bodyJson();
+	void marksEveryResponsePropertyAsRequired() {
+		var schemas = assertThat(mvc.get().uri("/v3/api-docs")).bodyJson();
 
-		schema.extractingPath("$.components.schemas.LearningDomainResponse.required")
+		schemas.extractingPath("$.components.schemas.LearningDomainDetailResponse.required")
 			.asArray()
-			.containsExactlyInAnyOrder("id", "slug", "name", "description", "createdAt");
-		schema.extractingPath("$.components.schemas.LearningDomainResponse.properties.description.type")
+			.containsExactlyInAnyOrder("slug", "name", "description", "paths");
+		schemas.extractingPath("$.components.schemas.PathStepResponse.required")
+			.asArray()
+			.containsExactlyInAnyOrder("type", "id", "title", "cardCount");
+	}
+
+	@Test
+	void marksOnlyOptionalValuesAsNullable() {
+		var schemas = assertThat(mvc.get().uri("/v3/api-docs")).bodyJson();
+
+		schemas.extractingPath("$.components.schemas.LearningDomainResponse.properties.description.type")
 			.asArray()
 			.containsExactlyInAnyOrder("string", "null");
-		schema.extractingPath("$.components.schemas.LearningDomainResponse.properties.name.type")
-			.isEqualTo("string");
+		schemas.extractingPath("$.components.schemas.PathStepResponse.properties.cardCount.type")
+			.asArray()
+			.containsExactlyInAnyOrder("integer", "null");
+		schemas.extractingPath("$.components.schemas.PathStepResponse.properties.title.type").isEqualTo("string");
 	}
 
 }

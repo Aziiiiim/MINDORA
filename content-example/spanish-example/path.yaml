@@ -1,0 +1,14 @@
+id: first-steps
+title: First steps
+description: Greetings, then numbers.
+
+modules:
+  - id: m1-greetings
+    title: Saying hello
+    items:
+      - lesson: greetings
+      - deck: greetings-cards
+  - id: m2-numbers
+    title: Counting
+    items:
+      - lesson: numbers

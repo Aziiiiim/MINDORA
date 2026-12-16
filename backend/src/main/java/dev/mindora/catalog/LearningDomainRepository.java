@@ -8,10 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 interface LearningDomainRepository extends JpaRepository<LearningDomain, UUID> {
 
-	List<LearningDomain> findAllByOrderByNameAsc();
+	List<LearningDomain> findAllByArchivedAtIsNullOrderByNameAsc();
 
-	Optional<LearningDomain> findBySlug(String slug);
-
-	boolean existsBySlug(String slug);
+	Optional<LearningDomain> findBySlugAndArchivedAtIsNull(String slug);
 
 }

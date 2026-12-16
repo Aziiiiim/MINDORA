@@ -13,7 +13,7 @@ export interface paths {
         };
         get: operations["list"];
         put?: never;
-        post: operations["create"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -40,18 +40,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        CreateLearningDomainRequest: {
-            name: string;
-            description?: string;
-        };
         LearningDomainResponse: {
-            /** Format: uuid */
-            id: string;
             slug: string;
             name: string;
             description: string | null;
-            /** Format: date-time */
-            createdAt: string;
+        };
+        LearningDomainDetailResponse: {
+            slug: string;
+            name: string;
+            description: string | null;
+            paths: components["schemas"]["LearningPathResponse"][];
+        };
+        LearningPathResponse: {
+            id: string;
+            title: string;
+            description: string | null;
+            modules: components["schemas"]["PathModuleResponse"][];
+        };
+        PathModuleResponse: {
+            id: string;
+            title: string;
+            steps: components["schemas"]["PathStepResponse"][];
+        };
+        PathStepResponse: {
+            /** @enum {string} */
+            type: "LESSON" | "DECK";
+            id: string;
+            title: string;
+            /** Format: int32 */
+            cardCount: number | null;
         };
     };
     responses: never;
@@ -82,30 +99,6 @@ export interface operations {
             };
         };
     };
-    create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateLearningDomainRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LearningDomainResponse"];
-                };
-            };
-        };
-    };
     get: {
         parameters: {
             query?: never;
@@ -123,7 +116,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LearningDomainResponse"];
+                    "application/json": components["schemas"]["LearningDomainDetailResponse"];
                 };
             };
         };
