@@ -1,6 +1,6 @@
 # ADR 0005 — FSRS for spaced repetition
 
-- **Status:** Accepted
+- **Status:** Accepted, implementation choices added on 2026-12-17
 - **Date:** 2026-12-17
 
 ## Context
@@ -25,4 +25,18 @@ and can be recomputed from the log, for example after a change of algorithm para
 ## Consequences
 
 - The implementation must be validated against reference values from the FSRS specification.
+
+## Implementation choices
+
+- **FSRS-6, ported from the reference implementation** ([py-fsrs](https://github.com/open-spaced-repetition/py-fsrs)
+  v6.3.4) with its default parameters, and tested against the values of its own test suite. Rounding
+  follows Python's (half to even). Parameters are not optimized on personal history yet: that needs
+  months of reviews, which the log keeps.
+- **Days are calendar days in the learner's time zone** (`mindora.review.time-zone`), as in Anki,
+  rather than 24-hour periods: a card due "tomorrow" can be reviewed at any time of that day.
+- **Each direction of a card is scheduled separately.** Recognizing a word and producing it are
+  different skills. The reverse direction is introduced on a later day than the forward one.
+- **Session order:** due cards, then new cards (`mindora.review.new-cards-per-day`, 10 by default),
+  then learning cards due within 20 minutes, so that a session ends instead of waiting for them.
+- **Concurrent answers** to the same card (a double tap, two tabs) are rejected by optimistic locking.
 - Keeping the full review log enables future parameter optimization and offline synchronization.

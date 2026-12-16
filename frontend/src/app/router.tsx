@@ -3,6 +3,7 @@ import { DomainPage } from '@/features/domains/DomainPage'
 import { DomainsPage } from '@/features/domains/DomainsPage'
 import { LessonPage } from '@/features/domains/LessonPage'
 import { PlannedPage } from '@/features/placeholders/PlannedPage'
+import { ReviewPage } from '@/features/review/ReviewPage'
 import { AppShell } from './AppShell'
 
 export const routes: RouteObject[] = [
@@ -26,15 +27,7 @@ export const routes: RouteObject[] = [
           </PlannedPage>
         ),
       },
-      {
-        path: 'review',
-        element: (
-          <PlannedPage
-            title="Review"
-            description="Spaced-repetition sessions will live here, once flashcards are added in the MVP."
-          />
-        ),
-      },
+      { path: 'review', element: <ReviewPage /> },
       { path: 'domains', element: <DomainsPage /> },
       { path: 'domains/:slug', element: <DomainPage /> },
       { path: 'domains/:slug/lessons/:lessonId', element: <LessonPage /> },

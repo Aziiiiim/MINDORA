@@ -14,8 +14,9 @@ export default defineConfig({
   },
   server: {
     // Same-origin API calls in development, like in production where Spring Boot serves the SPA.
+    // MINDORA_API points at another backend, e.g. one started on another port.
     proxy: {
-      '/api': 'http://127.0.0.1:8080',
+      '/api': process.env.MINDORA_API ?? 'http://127.0.0.1:8080',
     },
   },
   test: {

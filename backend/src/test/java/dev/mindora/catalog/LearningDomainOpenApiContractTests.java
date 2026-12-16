@@ -2,6 +2,9 @@ package dev.mindora.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -49,6 +52,16 @@ class LearningDomainOpenApiContractTests {
 			.asArray()
 			.containsExactlyInAnyOrder("integer", "null");
 		schemas.extractingPath("$.components.schemas.PathStepResponse.properties.title.type").isEqualTo("string");
+	}
+
+	@Test
+	void writesNullableReferencesSoThatGeneratorsSeeThem() {
+		var card = assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.ReviewSessionResponse.properties.card")
+			.convertTo(Map.class);
+
+		card.isEqualTo(Map.of("anyOf",
+				List.of(Map.of("$ref", "#/components/schemas/ReviewCardResponse"), Map.of("type", "null"))));
 	}
 
 }

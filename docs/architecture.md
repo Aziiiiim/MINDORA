@@ -58,7 +58,7 @@ repository's Git history keeps every previous version of the path.
 
 ## Data model
 
-Implemented so far: the catalog, `app_user` and `lesson_progress`. The rest is the target for the next phases.
+Implemented so far: the catalog, `app_user`, `lesson_progress`, `card_state` and `review_log`. The rest is the target for the next phases.
 
 ```
 ── Identity ──
@@ -81,8 +81,8 @@ assessment          (id, user_id, domain_id, taken_at, background, goals, target
 
 ── Learner state and history ──
 lesson_progress     (user_id, lesson_id, completed_at)
-card_state          (user_id, card_id, stability, difficulty, due_at, reps, lapses, state)
-review_log          (id, user_id, card_id, rating, reviewed_at, elapsed_ms)     -- append-only
+card_state          (user_id, card_id, direction, phase, step, stability, difficulty, due_at, last_reviewed_at, introduced_at)
+review_log          (id, user_id, card_id, direction, rating, reviewed_at, duration_ms)  -- append-only
 activity_event      (id, user_id, type, ref_type, ref_id, occurred_at, duration) -- append-only
 note                (id, user_id, domain_id, lesson_id, body)
 goal                (id, user_id, domain_id, title, target, due_date, status)
@@ -151,18 +151,21 @@ Issues, with one milestone per increment: see [Planning and backlog](#planning-a
 | 4. Mobility extras | Offline review with synchronization, review reminders | Reviews work without network and sync back |
 | 5. AI assistance (optional) | Card generation from lessons, reviewed before activation | — |
 
-Deployment was moved into the MVP: daily review and quick capture both happen on the phone, which
-cannot reach an application that only runs on the laptop.
+Deployment comes last in the MVP, once the application works end to end and the first domain has a
+complete study plan: what gets deployed is then a version worth using every day. Until then, Mindora
+runs on the laptop, and new words met during the day are noted in the content repository's card
+inbox (see below).
 
 | MVP increment | Scope | Status |
 |---|---|---|
 | 1.1 Content import | Domains, paths, lessons and decks imported from the content repository; read-only domain pages | Done |
 | 1.2 Lessons | Lesson reader, marking a lesson as done, `app_user` and lesson progress | Done |
-| 1.3 Review | FSRS scheduler, review sessions, review log | Next |
-| 1.4 Deployment | Hosting choice, authentication, HTTPS, database backups, PWA installed on the iPhone | |
-| 1.5 Quick capture | Add a card to any domain's inbox deck from the phone or the laptop in a few seconds; captured cards are personal data, reviewable at once | |
-| 1.6 Today | Daily screen (cards due, next step of each path) and activity log | |
-| 1.7 Notes | Notes linked to domains and lessons | |
+| 1.3 Review | FSRS scheduler, review sessions, review log | Done |
+| 1.4 Today | Daily screen (cards due, next step of each path) and activity log | Next |
+| 1.5 Notes | Notes linked to domains and lessons | |
+| 1.6 Quick capture | Add a card to any domain's inbox deck in a few seconds; captured cards are personal data, reviewable at once. From the laptop first, from the phone once deployed | |
+| 1.7 Study plan | The first domain's learning path written in full in the content repository (content only, no code); modules can be written earlier, as the learner progresses | |
+| 1.8 Deployment | Hosting choice, authentication, HTTPS, database backups, PWA installed on the iPhone | |
 
 ## Planning and backlog
 
@@ -181,4 +184,5 @@ GitHub is the single place where work is planned, so that an idea can be capture
 
 Personal learning requests (a word to turn into a card, a topic for a lesson) are not features: they
 go to the issues of the private content repository, so that nothing personal appears in the public
-one. Until quick capture exists (1.5), a pinned *Card inbox* issue there collects new words as comments.
+one. Until quick capture can be used from the phone (1.8), a pinned *Card inbox* issue there collects
+new words as comments. The study plan (1.7) is tracked there too, one issue per module.
