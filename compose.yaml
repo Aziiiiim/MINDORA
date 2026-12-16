@@ -1,0 +1,17 @@
+# Local development infrastructure.
+# Started automatically by Spring Boot's Docker Compose support when the backend runs,
+# or manually with `docker compose up -d`.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: mindora
+      POSTGRES_USER: mindora
+      POSTGRES_PASSWORD: mindora # Local development only, never exposed (see ADR 0006).
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+volumes:
+  postgres-data:
