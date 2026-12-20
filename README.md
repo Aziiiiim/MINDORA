@@ -58,7 +58,8 @@ By default the backend looks for `../mindora-content` next to this repository; s
 
 Settings: `mindora.time-zone` (e.g. `Europe/Paris`, the machine's by default) decides when a new day
 starts, for reviews and the day's activity; `mindora.review.new-cards-per-day` (10 by default) limits
-the cards introduced each day.
+the cards introduced each day. Personal settings go in `backend/config/application.properties`, which
+Spring Boot loads when it starts from `backend/` and Git ignores.
 
 [`content-example/`](content-example) shows the format and is used by the tests.
 

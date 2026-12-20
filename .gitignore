@@ -52,5 +52,6 @@ blob-report/
 .claude/settings.local.json
 CLAUDE.md
 
-# Local overrides (Vite)
+# Local overrides: Vite, and Spring Boot settings in backend/config/ (loaded automatically)
 *.local
+backend/config/
