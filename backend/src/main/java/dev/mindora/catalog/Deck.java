@@ -13,6 +13,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import dev.mindora.catalog.content.ContentReader;
 import dev.mindora.catalog.content.ReviewDirections;
 
 /** A deck of flashcards. Its {@code externalId} is the id from the content files, unique in its domain. */
@@ -40,6 +41,10 @@ class Deck {
 	@Column(name = "archived_at")
 	private Instant archivedAt;
 
+	/** An inbox of captured cards (ADR 0007): personal data, never touched by the content import. */
+	@Column(nullable = false, updatable = false)
+	private boolean captured;
+
 	protected Deck() {
 		// Required by JPA
 	}
@@ -47,6 +52,19 @@ class Deck {
 	Deck(UUID domainId, String externalId) {
 		this.domainId = Objects.requireNonNull(domainId);
 		this.externalId = Objects.requireNonNull(externalId);
+	}
+
+	/** The deck that receives a domain's captured cards, reviewed in both directions. */
+	static Deck inbox(UUID domainId) {
+		Deck deck = new Deck(domainId, ContentReader.INBOX_DECK_ID);
+		deck.title = "Inbox";
+		deck.directions = ReviewDirections.BOTH;
+		deck.captured = true;
+		return deck;
+	}
+
+	boolean isCaptured() {
+		return captured;
 	}
 
 	/** Applies the content from the files, restoring the deck if it had been archived. */
@@ -64,6 +82,10 @@ class Deck {
 
 	UUID getId() {
 		return id;
+	}
+
+	UUID getDomainId() {
+		return domainId;
 	}
 
 	String getExternalId() {

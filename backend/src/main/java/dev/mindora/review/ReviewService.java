@@ -139,13 +139,22 @@ class ReviewService {
 			.sorted(byDueThenPath)
 			.toList();
 
+		// Captured cards are words the learner chose today: they are introduced at once, without using
+		// up the daily allowance of new cards from the learning paths (ADR 0007).
 		long introducedToday = stateByKey.values()
 			.stream()
 			.filter(state -> !state.getIntroducedAt().isBefore(startOfToday))
+			.filter(state -> !cardsById.get(state.getCardId()).captured())
 			.count();
 		int newAllowed = (int) Math.max(0, properties.newCardsPerDay() - introducedToday);
-		List<Key> newCards = newCards(cards, stateByKey, startOfToday);
-		int newCount = Math.min(newAllowed, newCards.size());
+		List<Key> candidates = newCards(cards, stateByKey, startOfToday);
+		List<Key> newCards = new ArrayList<>();
+		candidates.stream().filter(key -> cardsById.get(key.cardId()).captured()).forEach(newCards::add);
+		candidates.stream()
+			.filter(key -> !cardsById.get(key.cardId()).captured())
+			.limit(newAllowed)
+			.forEach(newCards::add);
+		int newCount = newCards.size();
 
 		ReviewItem next = null;
 		if (!due.isEmpty()) {

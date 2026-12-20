@@ -58,6 +58,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 @Component
 public class ContentReader {
 
+	/** The id of each domain's inbox of captured cards (ADR 0007): no deck in the files may use it. */
+	public static final String INBOX_DECK_ID = "inbox";
+
 	private static final String FRONT_MATTER_DELIMITER = "---\n";
 
 	private final ObjectMapper yaml = YAMLMapper.builder()
@@ -97,6 +100,10 @@ public class ContentReader {
 		List<DeckContent> decks = readAll(directory.resolve("decks"), ".yaml", file -> readDeck(file, problems));
 		reportDuplicates(directory.resolve("lessons"), "lesson", lessons.stream().map(LessonContent::id), problems);
 		reportDuplicates(directory.resolve("decks"), "deck", decks.stream().map(DeckContent::id), problems);
+		if (decks.stream().anyMatch(deck -> INBOX_DECK_ID.equals(deck.id()))) {
+			problems.add(directory.resolve("decks"),
+					"deck id '%s' is reserved for the cards captured in the app".formatted(INBOX_DECK_ID));
+		}
 
 		Path pathFile = directory.resolve("path.yaml");
 		PathContent path = Files.isRegularFile(pathFile)
