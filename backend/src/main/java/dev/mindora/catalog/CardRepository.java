@@ -11,6 +11,11 @@ interface CardRepository extends JpaRepository<Card, UUID> {
 
 	List<Card> findByDeckId(UUID deckId);
 
+	/** The most recently captured cards still in use, newest first. */
+	List<Card> findTop50ByCapturedAtIsNotNullAndArchivedAtIsNullOrderByCapturedAtDesc();
+
+	int countByDeckId(UUID deckId);
+
 	List<Card> findByDeckIdInAndArchivedAtIsNullOrderByPositionAsc(Collection<UUID> deckIds);
 
 	@Query("""

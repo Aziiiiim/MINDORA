@@ -8,7 +8,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 interface DeckRepository extends JpaRepository<Deck, UUID> {
 
-	List<Deck> findByDomainId(UUID domainId);
+	/** The decks from the content files, archived ones included; not the inbox of captured cards. */
+	List<Deck> findByDomainIdAndCapturedFalse(UUID domainId);
+
+	Optional<Deck> findByDomainIdAndCapturedTrue(UUID domainId);
 
 	List<Deck> findByDomainIdAndArchivedAtIsNullOrderByTitleAsc(UUID domainId);
 

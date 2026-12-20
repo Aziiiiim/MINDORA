@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeNotesApi } from '@/test/notesApi'
 import { server } from '@/test/server'
 import { renderPage } from '@/test/render'
 import type { LearningDomainDetail, Lesson } from './api'
@@ -55,6 +56,7 @@ function openLesson(lessonId = 'm1-pronouns') {
 
 describe('LessonPage', () => {
   let completed: string[]
+  let notesApi: ReturnType<typeof fakeNotesApi>
 
   beforeEach(() => {
     completed = []
@@ -73,6 +75,7 @@ describe('LessonPage', () => {
         return new HttpResponse(null, { status: 204 })
       }),
     )
+    notesApi = fakeNotesApi()
   })
 
   it('renders the lesson Markdown, tables included', async () => {
@@ -143,5 +146,16 @@ describe('LessonPage', () => {
     openLesson('unknown')
 
     expect(await screen.findByText(/This lesson doesn’t exist/)).toBeInTheDocument()
+  })
+
+  it('keeps notes on the lesson', async () => {
+    const user = userEvent.setup()
+    openLesson()
+
+    await user.type(await screen.findByLabelText('A note on this lesson'), 'Dia is he and she.')
+    await user.click(screen.getByRole('button', { name: 'Add note' }))
+
+    expect(await screen.findByText('Dia is he and she.')).toBeInTheDocument()
+    expect(notesApi.notes()[0]).toMatchObject({ domainSlug: 'bahasa-indonesia', lessonId: 'm1-pronouns' })
   })
 })

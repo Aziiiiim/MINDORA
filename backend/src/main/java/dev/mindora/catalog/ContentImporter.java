@@ -102,7 +102,7 @@ class ContentImporter {
 	}
 
 	private Map<String, UUID> importDecks(UUID domainId, List<DeckContent> contents, Instant now, Counter archived) {
-		Map<String, Deck> existing = byKey(decks.findByDomainId(domainId), Deck::getExternalId);
+		Map<String, Deck> existing = byKey(decks.findByDomainIdAndCapturedFalse(domainId), Deck::getExternalId);
 		Map<String, UUID> ids = new HashMap<>();
 		for (DeckContent content : contents) {
 			Deck deck = existing.remove(content.id());
