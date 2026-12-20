@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/practice/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answer_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notes": {
         parameters: {
             query?: never;
@@ -156,6 +172,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/practice/decks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["decks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/practice/decks/{slug}/{deckId}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cards"];
         put?: never;
         post?: never;
         delete?: never;
@@ -309,6 +357,16 @@ export interface components {
             /** Format: date-time */
             nextDueAt: string | null;
         };
+        PracticeAnswerRequest: {
+            /** Format: uuid */
+            cardId: string;
+            /** @enum {string} */
+            direction: "FORWARD" | "REVERSE";
+            /** @enum {string} */
+            rating: "AGAIN" | "HARD" | "GOOD" | "EASY";
+            /** Format: int32 */
+            durationMs?: number | null;
+        };
         CreateNoteRequest: {
             domainSlug: string;
             lessonId?: string | null;
@@ -323,6 +381,8 @@ export interface components {
         ActivityResponse: {
             /** Format: int32 */
             reviews: number;
+            /** Format: int32 */
+            practised: number;
             /** Format: int64 */
             reviewSeconds: number;
             /** Format: int32 */
@@ -364,6 +424,23 @@ export interface components {
         };
         SessionResponse: {
             authenticated: boolean;
+        };
+        PracticeDeckResponse: {
+            domainSlug: string;
+            domainName: string;
+            deckId: string;
+            deckTitle: string;
+            /** Format: int32 */
+            cardCount: number;
+        };
+        PracticeCardResponse: {
+            /** Format: uuid */
+            cardId: string;
+            /** @enum {string} */
+            direction: "FORWARD" | "REVERSE";
+            prompt: string;
+            answer: string;
+            note: string | null;
         };
         LearningDomainResponse: {
             slug: string;
@@ -657,6 +734,28 @@ export interface operations {
             };
         };
     };
+    answer_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list: {
         parameters: {
             query?: {
@@ -784,6 +883,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewSessionResponse"];
+                };
+            };
+        };
+    };
+    decks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeDeckResponse"][];
+                };
+            };
+        };
+    };
+    cards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                deckId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeCardResponse"][];
                 };
             };
         };

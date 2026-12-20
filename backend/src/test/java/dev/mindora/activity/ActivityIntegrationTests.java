@@ -57,7 +57,7 @@ class ActivityIntegrationTests {
 
 	@Test
 	void startsEmpty() {
-		assertThat(activity.today()).isEqualTo(new DayActivity(0, Duration.ZERO, 0, 0));
+		assertThat(activity.today()).isEqualTo(new DayActivity(0, 0, Duration.ZERO, 0, 0));
 	}
 
 	@Test

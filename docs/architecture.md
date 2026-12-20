@@ -58,7 +58,7 @@ repository's Git history keeps every previous version of the path.
 
 ## Data model
 
-Implemented so far: the catalog, `app_user`, `lesson_progress`, `deck_progress`, `card_state`, `review_log`, `activity_event` and `note`. The rest is the target for the next phases.
+Implemented so far: the catalog, `app_user`, `lesson_progress`, `deck_progress`, `card_state`, `review_log`, `practice_log`, `activity_event` and `note`. The rest is the target for the next phases.
 
 ```
 ── Identity ──
@@ -84,6 +84,7 @@ lesson_progress     (user_id, lesson_id, completed_at)
 deck_progress       (user_id, deck_id, completed_at)      -- marked by the learner; cards stay in review
 card_state          (user_id, card_id, direction, phase, step, stability, difficulty, due_at, last_reviewed_at, introduced_at)
 review_log          (id, user_id, card_id, direction, rating, reviewed_at, duration_ms)  -- append-only
+practice_log        (id, user_id, card_id, direction, rating, practised_at, duration_ms) -- append-only, off schedule
 activity_event      (id, user_id, type, ref_id, occurred_at, duration_ms)       -- append-only; type says what ref_id is
 note                (id, user_id, domain_id, lesson_id, body, created_at, updated_at)  -- lesson_id optional
 goal                (id, user_id, domain_id, title, target, due_date, status)
@@ -110,7 +111,7 @@ with a React single-page application ([ADR 0002](adr/0002-technology-stack.md)).
 | `catalog` | Domains, learning paths, lessons, decks and cards; content import |
 | `identity` | The current user (`CurrentUser`, a single seeded user) and the password that opens the app (ADR 0008) |
 | `progress` | Lessons and decks marked as done; reads the catalog, which never depends on it |
-| `review` | Spaced repetition scheduling (FSRS), review sessions, review log |
+| `review` | Spaced repetition scheduling (FSRS), review sessions, review log; free practice, which never schedules |
 | `notes` | Personal notes linked to domains and content items |
 | `activity` | Learning history, recorded from the other modules' events; streaks and statistics later |
 | `dashboard` | Read-only composition of the other modules: the "Today" screen, in one request |

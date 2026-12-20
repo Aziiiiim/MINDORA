@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import dev.mindora.progress.DeckCompleted;
 import dev.mindora.progress.LessonCompleted;
+import dev.mindora.review.CardPractised;
 import dev.mindora.review.CardReviewed;
 
 /**
@@ -27,6 +28,12 @@ class ActivityRecorder {
 	void on(CardReviewed event) {
 		events.save(new ActivityEvent(event.userId(), ActivityType.CARD_REVIEWED, event.cardId(), event.reviewedAt(),
 				event.durationMs()));
+	}
+
+	@EventListener
+	void on(CardPractised event) {
+		events.save(new ActivityEvent(event.userId(), ActivityType.CARD_PRACTISED, event.cardId(),
+				event.practisedAt(), event.durationMs()));
 	}
 
 	@EventListener

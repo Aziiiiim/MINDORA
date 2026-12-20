@@ -68,7 +68,7 @@ public class CardCatalog {
 				for (Card card : cardsByDeck.getOrDefault(deckId, List.of())) {
 					result.add(new ReviewableCard(card.getId(), card.getFront(), card.getBack(), card.getNote(),
 							deck.getDirections() == ReviewDirections.BOTH, domain.getSlug(), domain.getName(),
-							deck.getTitle(), card.getCapturedAt() != null));
+							deck.getExternalId(), deck.getTitle(), card.getCapturedAt() != null));
 				}
 			}
 		}
@@ -108,10 +108,11 @@ public class CardCatalog {
 	 * A card that can be reviewed.
 	 * @param reversible whether the card is also reviewed from back to front
 	 * @param note an optional hint shown with the answer
+	 * @param deckId the deck's id from the content files ({@code inbox} for captured cards)
 	 * @param captured whether the learner added it in the app (ADR 0007), rather than the content files
 	 */
 	public record ReviewableCard(UUID id, String front, String back, String note, boolean reversible,
-			String domainSlug, String domainName, String deckTitle, boolean captured) {
+			String domainSlug, String domainName, String deckId, String deckTitle, boolean captured) {
 	}
 
 }

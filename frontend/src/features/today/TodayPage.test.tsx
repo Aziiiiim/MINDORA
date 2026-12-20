@@ -19,7 +19,7 @@ const today: Today = {
       next: { type: 'LESSON', id: 'm1-pronouns', title: 'Pronouns', moduleTitle: 'Your first real sentences' },
     },
   ],
-  activity: { reviews: 0, reviewSeconds: 0, lessonsCompleted: 0, decksCompleted: 0 },
+  activity: { reviews: 0, practised: 0, reviewSeconds: 0, lessonsCompleted: 0, decksCompleted: 0 },
 }
 
 function withToday(data: Today) {
@@ -79,12 +79,17 @@ describe('TodayPage', () => {
   })
 
   it('sums up the day', async () => {
-    withToday({ ...today, activity: { reviews: 23, reviewSeconds: 400, lessonsCompleted: 1, decksCompleted: 0 } })
+    withToday({
+      ...today,
+      activity: { reviews: 23, practised: 40, reviewSeconds: 700, lessonsCompleted: 1, decksCompleted: 0 },
+    })
 
     renderPage(<TodayPage />)
 
     const done = await screen.findByRole('region', { name: 'Done today' })
-    expect(done).toHaveTextContent('23 cards reviewed in 7 min')
+    expect(done).toHaveTextContent('23 cards reviewed')
+    expect(done).toHaveTextContent('40 cards practised')
+    expect(done).toHaveTextContent('12 min on cards')
     expect(done).toHaveTextContent('1 lesson done')
     expect(done).not.toHaveTextContent('deck')
   })

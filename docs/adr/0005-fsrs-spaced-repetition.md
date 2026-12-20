@@ -40,3 +40,8 @@ and can be recomputed from the log, for example after a change of algorithm para
   then learning cards due within 20 minutes, so that a session ends instead of waiting for them.
 - **Concurrent answers** to the same card (a double tap, two tabs) are rejected by optimistic locking.
 - Keeping the full review log enables future parameter optimization and offline synchronization.
+- **Free practice never schedules.** A deck can be practised in a loop, off schedule (issue #15).
+  Reviewing a card before it is due would reset its due date from that day, and an "Again" would send
+  a well-established card back to relearning: practice answers go to a separate, append-only
+  `practice_log` and never touch `card_state`. They remain available as data, e.g. to tune the
+  scheduler later.

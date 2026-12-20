@@ -158,7 +158,7 @@ function PathCard({ path }: { path: PathStanding }) {
 function ActivitySummary({ activity }: { activity: DayActivity }) {
   const minutes = Math.round(activity.reviewSeconds / 60)
   const completed = activity.lessonsCompleted + activity.decksCompleted
-  const nothingYet = activity.reviews === 0 && completed === 0
+  const nothingYet = activity.reviews === 0 && activity.practised === 0 && completed === 0
 
   return (
     <section aria-labelledby="done-today" className="grid gap-2">
@@ -169,11 +169,18 @@ function ActivitySummary({ activity }: { activity: DayActivity }) {
         <p className="text-muted-foreground">Nothing yet today.</p>
       ) : (
         <ul className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
-          <li>
-            <strong className="text-foreground tabular-nums">{activity.reviews}</strong>{' '}
-            {activity.reviews === 1 ? 'card reviewed' : 'cards reviewed'}
-            {minutes > 0 && <> in {minutes} min</>}
-          </li>
+          {activity.reviews > 0 && (
+            <li>
+              <strong className="text-foreground tabular-nums">{activity.reviews}</strong>{' '}
+              {activity.reviews === 1 ? 'card reviewed' : 'cards reviewed'}
+            </li>
+          )}
+          {activity.practised > 0 && (
+            <li>
+              <strong className="text-foreground tabular-nums">{activity.practised}</strong>{' '}
+              {activity.practised === 1 ? 'card practised' : 'cards practised'}
+            </li>
+          )}
           {activity.lessonsCompleted > 0 && (
             <li>
               <strong className="text-foreground tabular-nums">{activity.lessonsCompleted}</strong>{' '}
@@ -184,6 +191,11 @@ function ActivitySummary({ activity }: { activity: DayActivity }) {
             <li>
               <strong className="text-foreground tabular-nums">{activity.decksCompleted}</strong>{' '}
               {activity.decksCompleted === 1 ? 'deck' : 'decks'} done
+            </li>
+          )}
+          {minutes > 0 && (
+            <li>
+              <strong className="text-foreground tabular-nums">{minutes}</strong> min on cards
             </li>
           )}
         </ul>
