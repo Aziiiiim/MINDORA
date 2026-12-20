@@ -58,7 +58,7 @@ repository's Git history keeps every previous version of the path.
 
 ## Data model
 
-Implemented so far: the catalog, `app_user`, `lesson_progress`, `card_state` and `review_log`. The rest is the target for the next phases.
+Implemented so far: the catalog, `app_user`, `lesson_progress`, `deck_progress`, `card_state` and `review_log`. The rest is the target for the next phases.
 
 ```
 ── Identity ──
@@ -81,6 +81,7 @@ assessment          (id, user_id, domain_id, taken_at, background, goals, target
 
 ── Learner state and history ──
 lesson_progress     (user_id, lesson_id, completed_at)
+deck_progress       (user_id, deck_id, completed_at)      -- marked by the learner; cards stay in review
 card_state          (user_id, card_id, direction, phase, step, stability, difficulty, due_at, last_reviewed_at, introduced_at)
 review_log          (id, user_id, card_id, direction, rating, reviewed_at, duration_ms)  -- append-only
 activity_event      (id, user_id, type, ref_type, ref_id, occurred_at, duration) -- append-only
@@ -108,7 +109,7 @@ with a React single-page application ([ADR 0002](adr/0002-technology-stack.md)).
 |---|---|
 | `catalog` | Domains, learning paths, lessons, decks and cards; content import |
 | `identity` | The current user (`CurrentUser`); a single seeded user until authentication arrives |
-| `progress` | Lessons marked as done; reads the catalog, which never depends on it |
+| `progress` | Lessons and decks marked as done; reads the catalog, which never depends on it |
 | `review` | Spaced repetition scheduling (FSRS), review sessions, review log |
 | `notes` | Personal notes linked to domains and content items |
 | `activity` | Learning history, streaks, statistics |

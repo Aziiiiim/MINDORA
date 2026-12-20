@@ -63,6 +63,7 @@ export function useSetLessonDone(slug: string, lessonId: string) {
       if (previous) {
         const others = previous.completedLessons.filter((id) => id !== lessonId)
         queryClient.setQueryData<DomainProgress>(key, {
+          ...previous,
           completedLessons: done ? [...others, lessonId] : others,
         })
       }

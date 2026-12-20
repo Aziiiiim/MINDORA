@@ -12,9 +12,25 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["markDone"];
+        put: operations["markLessonDone"];
         post?: never;
-        delete: operations["markNotDone"];
+        delete: operations["markLessonNotDone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/domains/{slug}/decks/{deckId}/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["markDeckDone"];
+        post?: never;
+        delete: operations["markDeckNotDone"];
         options?: never;
         head?: never;
         patch?: never;
@@ -194,6 +210,7 @@ export interface components {
         };
         DomainProgressResponse: {
             completedLessons: string[];
+            completedDecks: string[];
         };
         LessonResponse: {
             id: string;
@@ -211,7 +228,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    markDone: {
+    markLessonDone: {
         parameters: {
             query?: never;
             header?: never;
@@ -232,13 +249,55 @@ export interface operations {
             };
         };
     };
-    markNotDone: {
+    markLessonNotDone: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 slug: string;
                 lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markDeckDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                deckId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markDeckNotDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                deckId: string;
             };
             cookie?: never;
         };

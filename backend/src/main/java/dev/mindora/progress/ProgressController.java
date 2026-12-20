@@ -18,34 +18,47 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping(path = "/api/domains/{slug}", produces = MediaType.APPLICATION_JSON_VALUE)
-class LessonProgressController {
+class ProgressController {
 
-	private final LessonProgressService service;
+	private final ProgressService service;
 
-	LessonProgressController(LessonProgressService service) {
+	ProgressController(ProgressService service) {
 		this.service = service;
 	}
 
 	@GetMapping("/progress")
 	DomainProgressResponse get(@PathVariable String slug) {
-		return new DomainProgressResponse(service.completedLessons(slug));
+		return new DomainProgressResponse(service.completedLessons(slug), service.completedDecks(slug));
 	}
 
 	/** Idempotent: marking a lesson that is already done changes nothing. */
 	@PutMapping("/lessons/{lessonId}/completion")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void markDone(@PathVariable String slug, @PathVariable String lessonId) {
-		service.markDone(slug, lessonId);
+	void markLessonDone(@PathVariable String slug, @PathVariable String lessonId) {
+		service.markLessonDone(slug, lessonId);
 	}
 
 	@DeleteMapping("/lessons/{lessonId}/completion")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void markNotDone(@PathVariable String slug, @PathVariable String lessonId) {
-		service.markNotDone(slug, lessonId);
+	void markLessonNotDone(@PathVariable String slug, @PathVariable String lessonId) {
+		service.markLessonNotDone(slug, lessonId);
 	}
 
-	/** Ids, from the content files, of the lessons marked as done. */
-	record DomainProgressResponse(List<String> completedLessons) {
+	/** Idempotent. A deck marked as done keeps being reviewed: it only moves the path on. */
+	@PutMapping("/decks/{deckId}/completion")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void markDeckDone(@PathVariable String slug, @PathVariable String deckId) {
+		service.markDeckDone(slug, deckId);
+	}
+
+	@DeleteMapping("/decks/{deckId}/completion")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void markDeckNotDone(@PathVariable String slug, @PathVariable String deckId) {
+		service.markDeckNotDone(slug, deckId);
+	}
+
+	/** Ids, from the content files, of the lessons and decks marked as done. */
+	record DomainProgressResponse(List<String> completedLessons, List<String> completedDecks) {
 	}
 
 }
