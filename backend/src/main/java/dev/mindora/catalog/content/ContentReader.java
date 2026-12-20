@@ -53,7 +53,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *                     decks/*.yaml
  * </pre>
  *
- * Directories whose name starts with a dot (such as {@code .git}) are ignored.
+ * A directory is a domain when it holds any of these files or folders. Other directories, such as
+ * {@code .git} or a folder of source material next to the domains, are ignored; a directory that
+ * has content but no {@code domain.yaml} is reported.
  */
 @Component
 public class ContentReader {
@@ -88,7 +90,7 @@ public class ContentReader {
 	private Optional<DomainContent> readDomain(Path directory, Problems problems) {
 		Path domainFile = directory.resolve("domain.yaml");
 		if (!Files.isRegularFile(domainFile)) {
-			problems.add(directory, "missing domain.yaml (every folder here is a domain)");
+			problems.add(directory, "missing domain.yaml (this folder has lessons, decks or a path)");
 			return Optional.empty();
 		}
 		Optional<DomainFile> domain = parseYaml(domainFile, DomainFile.class, problems);
@@ -219,10 +221,17 @@ public class ContentReader {
 		}
 	}
 
+	private static boolean looksLikeADomain(Path directory) {
+		return Files.isRegularFile(directory.resolve("domain.yaml"))
+				|| Files.isRegularFile(directory.resolve("path.yaml"))
+				|| Files.isDirectory(directory.resolve("lessons")) || Files.isDirectory(directory.resolve("decks"));
+	}
+
 	private static List<Path> subdirectories(Path root) {
 		try (Stream<Path> entries = Files.list(root)) {
 			return entries.filter(Files::isDirectory)
 				.filter(directory -> !directory.getFileName().toString().startsWith("."))
+				.filter(ContentReader::looksLikeADomain)
 				.sorted()
 				.toList();
 		}
