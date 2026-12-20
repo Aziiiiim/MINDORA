@@ -204,6 +204,22 @@ class ContentReaderTests {
 	}
 
 	@Test
+	void reservesTheInboxDeckIdForCapturedCards() throws IOException {
+		write("lang/decks/inbox.yaml", """
+				id: inbox
+				title: My inbox
+				cards:
+				  - id: one
+				    front: Satu
+				    back: Un
+				""");
+
+		assertThatExceptionOfType(InvalidContentException.class).isThrownBy(() -> reader.read(root))
+			.satisfies(ex -> assertThat(ex.errors())
+				.containsExactly("lang/decks: deck id 'inbox' is reserved for the cards captured in the app"));
+	}
+
+	@Test
 	void requiresADomainFileInEveryFolder() throws IOException {
 		Files.createDirectories(root.resolve("notes"));
 

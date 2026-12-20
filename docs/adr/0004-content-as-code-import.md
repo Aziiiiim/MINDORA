@@ -1,6 +1,6 @@
 # ADR 0004 — Content authored as files and imported
 
-- **Status:** Accepted (amended the same day: domains are content too, and the app does not author content)
+- **Status:** Accepted (amended the same day: domains are content too, and the app does not author content; amended on 2026-12-20: cards captured in the app are personal data, see [ADR 0007](0007-captured-cards-in-an-inbox-deck.md))
 - **Date:** 2026-12-17
 
 ## Context

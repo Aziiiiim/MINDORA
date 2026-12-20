@@ -44,6 +44,10 @@ class Card {
 	@Column(name = "archived_at")
 	private Instant archivedAt;
 
+	/** When the learner captured the card in the app; null for cards from the content files. */
+	@Column(name = "captured_at", updatable = false)
+	private Instant capturedAt;
+
 	protected Card() {
 		// Required by JPA
 	}
@@ -51,6 +55,25 @@ class Card {
 	Card(UUID deckId, String externalId) {
 		this.deckId = Objects.requireNonNull(deckId);
 		this.externalId = Objects.requireNonNull(externalId);
+	}
+
+	/** A card the learner adds in the app, to a domain's inbox deck. */
+	static Card captured(UUID inboxId, int position, String front, String back, String note, Instant now) {
+		Card card = new Card(inboxId, UUID.randomUUID().toString());
+		card.update(position, front, back, note);
+		card.capturedAt = now;
+		return card;
+	}
+
+	/** Corrects a captured card, e.g. a typo; its review history is kept. */
+	void edit(String front, String back, String note) {
+		this.front = Objects.requireNonNull(front);
+		this.back = Objects.requireNonNull(back);
+		this.note = note;
+	}
+
+	Instant getCapturedAt() {
+		return capturedAt;
 	}
 
 	/** Applies the content from the files, restoring the card if it had been archived. */

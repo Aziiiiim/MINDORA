@@ -1,4 +1,5 @@
 import { createBrowserRouter, Link, type RouteObject } from 'react-router'
+import { CapturePage } from '@/features/capture/CapturePage'
 import { DomainPage } from '@/features/domains/DomainPage'
 import { DomainsPage } from '@/features/domains/DomainsPage'
 import { LessonPage } from '@/features/domains/LessonPage'
@@ -17,6 +18,7 @@ export const routes: RouteObject[] = [
       { path: 'domains', element: <DomainsPage /> },
       { path: 'domains/:slug', element: <DomainPage /> },
       { path: 'domains/:slug/lessons/:lessonId', element: <LessonPage /> },
+      { path: 'capture', element: <CapturePage /> },
       { path: 'notes', element: <NotesPage /> },
       {
         path: 'progress',
