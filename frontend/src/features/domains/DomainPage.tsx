@@ -1,8 +1,9 @@
-import { ArrowLeft, BookOpen, CircleCheck, Layers } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, CircleCheck, Layers } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { ApiError } from '@/api/client'
+import { ApiError, errorMessage } from '@/api/client'
 import { QueryError } from '@/components/QueryError'
-import { useDomain, useProgress, type LearningDomainDetail, type PathStep } from './api'
+import { Button } from '@/components/ui/button'
+import { useDomain, useProgress, useSetDone, type LearningDomainDetail, type PathStep } from './api'
 import { spineColor } from './domainColor'
 
 export function DomainPage() {
@@ -40,7 +41,8 @@ function DomainOverview({ domain }: { domain: LearningDomainDetail }) {
   const color = spineColor(domain.slug)
   // Progress is secondary here: if it fails to load, the path is still shown, without checkmarks.
   const progress = useProgress(domain.slug)
-  const completed = new Set(progress.data?.completedLessons)
+  const completedLessons = new Set(progress.data?.completedLessons)
+  const completedDecks = new Set(progress.data?.completedDecks)
 
   return (
     <>
@@ -81,7 +83,8 @@ function DomainOverview({ domain }: { domain: LearningDomainDetail }) {
                       key={`${step.type}-${step.id}`}
                       step={step}
                       domainSlug={domain.slug}
-                      done={step.type === 'LESSON' && completed.has(step.id)}
+                      done={step.type === 'LESSON' ? completedLessons.has(step.id) : completedDecks.has(step.id)}
+                      progressLoaded={progress.isSuccess}
                     />
                   ))}
                 </ol>
@@ -94,20 +97,11 @@ function DomainOverview({ domain }: { domain: LearningDomainDetail }) {
   )
 }
 
-type PathStepRowProps = { step: PathStep; domainSlug: string; done: boolean }
+type PathStepRowProps = { step: PathStep; domainSlug: string; done: boolean; progressLoaded: boolean }
 
-function PathStepRow({ step, domainSlug, done }: PathStepRowProps) {
+function PathStepRow({ step, domainSlug, done, progressLoaded }: PathStepRowProps) {
   if (step.type === 'DECK') {
-    // Decks become reviewable in increment 1.3; until then they are listed, not linked.
-    return (
-      <li className="flex items-center gap-3 border-b py-3 last:border-b-0">
-        <Layers aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-        <span className="flex-1">{step.title}</span>
-        <span className="shrink-0 text-sm text-muted-foreground">
-          {step.cardCount} {step.cardCount === 1 ? 'card' : 'cards'}
-        </span>
-      </li>
-    )
+    return <DeckRow step={step} domainSlug={domainSlug} done={done} progressLoaded={progressLoaded} />
   }
 
   return (
@@ -126,6 +120,53 @@ function PathStepRow({ step, domainSlug, done }: PathStepRowProps) {
           {done ? 'Done' : 'Lesson'}
         </span>
       </Link>
+    </li>
+  )
+}
+
+/**
+ * Decks are reviewed from the Review screen, all domains together. Here the learner decides when a
+ * deck is known well enough to move on in the path; its cards keep coming back in review.
+ */
+function DeckRow({ step, domainSlug, done, progressLoaded }: PathStepRowProps) {
+  const setDone = useSetDone(domainSlug, 'deck', step.id)
+  const cards = `${step.cardCount} ${step.cardCount === 1 ? 'card' : 'cards'}`
+
+  return (
+    <li className="grid gap-1 border-b py-2 last:border-b-0">
+      <div className="flex items-center gap-3">
+        {done ? (
+          <CircleCheck aria-hidden className="size-5 shrink-0 text-primary" />
+        ) : (
+          <Layers aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        )}
+        <span className="grid flex-1 gap-0.5">
+          <span>{step.title}</span>
+          <span className="text-sm text-muted-foreground">Deck · {cards}</span>
+        </span>
+        {progressLoaded && (
+          <Button
+            variant={done ? 'ghost' : 'outline'}
+            className="h-10 shrink-0"
+            aria-label={done ? `Mark ${step.title} as not done` : `Mark ${step.title} as done`}
+            onClick={() => setDone.mutate(!done)}
+            disabled={setDone.isPending}
+          >
+            {done ? (
+              <span className="font-semibold text-primary">Done</span>
+            ) : (
+              <>
+                <Check aria-hidden /> Mark as done
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+      {setDone.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(setDone.error)}
+        </p>
+      )}
     </li>
   )
 }

@@ -6,7 +6,7 @@ import remarkGfm from 'remark-gfm'
 import { ApiError, errorMessage } from '@/api/client'
 import { QueryError } from '@/components/QueryError'
 import { Button } from '@/components/ui/button'
-import { useDomain, useLesson, useProgress, useSetLessonDone, type Lesson } from './api'
+import { useDomain, useLesson, useProgress, useSetDone, type Lesson } from './api'
 import { spineColor } from './domainColor'
 import { nextLesson } from './path'
 
@@ -70,7 +70,7 @@ const markdownComponents: Components = {
 
 function LessonFooter({ lesson }: { lesson: Lesson }) {
   const progress = useProgress(lesson.domainSlug)
-  const setDone = useSetLessonDone(lesson.domainSlug, lesson.id)
+  const setDone = useSetDone(lesson.domainSlug, 'lesson', lesson.id)
   const domain = useDomain(lesson.domainSlug)
   const done = progress.data?.completedLessons.includes(lesson.id) ?? false
   const next = domain.data && nextLesson(domain.data, lesson.id)

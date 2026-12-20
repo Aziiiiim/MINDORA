@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { server } from '@/test/server'
@@ -34,8 +35,10 @@ const bahasa: LearningDomainDetail = {
   ],
 }
 
-function withProgress(completedLessons: string[]) {
-  server.use(http.get('*/api/domains/:slug/progress', () => HttpResponse.json({ completedLessons })))
+function withProgress(completedLessons: string[], completedDecks: string[] = []) {
+  server.use(
+    http.get('*/api/domains/:slug/progress', () => HttpResponse.json({ completedLessons, completedDecks })),
+  )
 }
 
 function openDomainPage(slug: string) {
@@ -80,6 +83,43 @@ describe('DomainPage', () => {
     expect(lesson).toHaveAttribute('href', '/domains/bahasa-indonesia/lessons/m1-pronouns')
     expect(await within(lesson).findByText('Done')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /First sentences/ })).not.toBeInTheDocument()
+  })
+
+  it('lets the learner mark a deck as done, and undo it', async () => {
+    let completedDecks: string[] = []
+    server.use(
+      http.get('*/api/domains/bahasa-indonesia', () => HttpResponse.json(bahasa)),
+      http.get('*/api/domains/bahasa-indonesia/progress', () =>
+        HttpResponse.json({ completedLessons: [], completedDecks }),
+      ),
+      http.put('*/api/domains/bahasa-indonesia/decks/:deckId/completion', ({ params }) => {
+        completedDecks = [String(params.deckId)]
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.delete('*/api/domains/bahasa-indonesia/decks/:deckId/completion', () => {
+        completedDecks = []
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+
+    openDomainPage('bahasa-indonesia')
+
+    await user.click(await screen.findByRole('button', { name: 'Mark First sentences as done' }))
+    expect(completedDecks).toEqual(['m1-core'])
+    await user.click(await screen.findByRole('button', { name: 'Mark First sentences as not done' }))
+    expect(completedDecks).toEqual([])
+    expect(await screen.findByRole('button', { name: 'Mark First sentences as done' })).toBeInTheDocument()
+  })
+
+  it('shows the decks that are done', async () => {
+    server.use(http.get('*/api/domains/bahasa-indonesia', () => HttpResponse.json(bahasa)))
+    withProgress([], ['m1-core'])
+
+    openDomainPage('bahasa-indonesia')
+
+    expect(await screen.findByRole('button', { name: 'Mark First sentences as not done' })).toHaveTextContent('Done')
+    expect(screen.getByRole('button', { name: 'Mark Questions as done' })).toBeInTheDocument()
   })
 
   it('still shows the path when progress cannot be loaded', async () => {
