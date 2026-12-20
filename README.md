@@ -30,6 +30,7 @@ generated from the OpenAPI specification.
 
 - [Architecture overview](docs/architecture.md): concepts, data model, modules, roadmap
 - [Architecture Decision Records](docs/adr): the main decisions and their trade-offs
+- [Deployment](docs/deployment.md): how Mindora runs on Railway
 
 ```
 mindora/

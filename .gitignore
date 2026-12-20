@@ -19,6 +19,8 @@ desktop.ini
 
 # ── Java / Maven / Spring Boot ──
 target/
+# The web app, copied here by the Dockerfile only
+backend/src/main/resources/static/
 !.mvn/wrapper/maven-wrapper.jar
 *.class
 *.log
