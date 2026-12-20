@@ -16,6 +16,7 @@ interface DeckProgressRepository extends JpaRepository<DeckProgress, UUID> {
 	/**
 	 * Marks a deck as done. Idempotent and safe under concurrent requests: the unique constraint
 	 * absorbs duplicates, and the first completion date is kept.
+	 * @return 1 if the deck was not done yet, 0 otherwise
 	 */
 	@Modifying
 	@Query(nativeQuery = true, value = """
@@ -23,7 +24,7 @@ interface DeckProgressRepository extends JpaRepository<DeckProgress, UUID> {
 			values (:id, :userId, :deckId, :completedAt)
 			on conflict (user_id, deck_id) do nothing
 			""")
-	void markDone(UUID id, UUID userId, UUID deckId, Instant completedAt);
+	int markDone(UUID id, UUID userId, UUID deckId, Instant completedAt);
 
 	@Modifying
 	@Query("delete from DeckProgress p where p.userId = :userId and p.deckId = :deckId")

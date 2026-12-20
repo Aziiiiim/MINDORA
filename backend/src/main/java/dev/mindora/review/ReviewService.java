@@ -17,6 +17,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
@@ -60,16 +61,20 @@ class ReviewService {
 
 	private final FsrsScheduler previewScheduler;
 
+	private final ApplicationEventPublisher events;
+
 	ReviewService(CardStateRepository states, ReviewLogRepository log, CardCatalog catalog, CurrentUser currentUser,
-			Clock clock, ReviewProperties properties) {
+			Clock clock, ReviewProperties properties, ApplicationEventPublisher events) {
 		this.states = states;
 		this.log = log;
 		this.catalog = catalog;
 		this.currentUser = currentUser;
 		this.clock = clock;
 		this.properties = properties;
-		this.scheduler = FsrsScheduler.withFuzz(properties.zone(), () -> ThreadLocalRandom.current().nextDouble());
-		this.previewScheduler = FsrsScheduler.withoutFuzz(properties.zone());
+		this.events = events;
+		// A single user, so a single time zone: schedulers would become per user with authentication.
+		this.scheduler = FsrsScheduler.withFuzz(currentUser.zone(), () -> ThreadLocalRandom.current().nextDouble());
+		this.previewScheduler = FsrsScheduler.withoutFuzz(currentUser.zone());
 	}
 
 	@Transactional(readOnly = true)
@@ -96,6 +101,7 @@ class ReviewService {
 			states.save(new CardState(currentUser.id(), card.id(), direction, next));
 		}
 		log.save(new ReviewLogEntry(currentUser.id(), card.id(), direction, rating, now, durationMs));
+		events.publishEvent(new CardReviewed(currentUser.id(), card.id(), now, durationMs));
 		// Surfaces a concurrent answer to the same card now, as a conflict, rather than at commit.
 		states.flush();
 
@@ -103,7 +109,7 @@ class ReviewService {
 	}
 
 	private Session buildSession(Instant now) {
-		ZoneId zone = properties.zone();
+		ZoneId zone = currentUser.zone();
 		LocalDate today = LocalDate.ofInstant(now, zone);
 		Instant startOfToday = today.atStartOfDay(zone).toInstant();
 		Instant startOfTomorrow = today.plusDays(1).atStartOfDay(zone).toInstant();

@@ -17,9 +17,11 @@ public final class CatalogTestData {
 	private CatalogTestData() {
 	}
 
-	/** Empties the catalog and the learner state that references it (e.g. lesson progress); keeps the user. */
+	/** Empties the catalog and the learner state (progress, reviews, activity); keeps the user. */
 	public static void clear(JdbcTemplate jdbc) {
 		jdbc.execute("truncate table path_item, path_module, learning_path, card, deck, lesson, learning_domain cascade");
+		// Activity references cards, lessons and decks without foreign keys: an append-only log outlives them.
+		jdbc.execute("truncate table activity_event");
 	}
 
 	/** Leaves exactly the repository's example content in the catalog, with no learner state. */

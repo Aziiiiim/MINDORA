@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,10 +21,11 @@ import dev.mindora.identity.CurrentUser;
 
 /**
  * Lessons and decks marked as done. Progress references them by database id; it is reported with
- * their ids from the content files, and only for items still in the files.
+ * their ids from the content files, and only for items still in the files. Other modules may read it;
+ * only this module changes it.
  */
 @Service
-class ProgressService {
+public class ProgressService {
 
 	private final LessonProgressRepository lessonProgress;
 
@@ -37,19 +39,23 @@ class ProgressService {
 
 	private final Clock clock;
 
+	private final ApplicationEventPublisher events;
+
 	ProgressService(LessonProgressRepository lessonProgress, DeckProgressRepository deckProgress,
-			LessonCatalog lessons, DeckCatalog decks, CurrentUser currentUser, Clock clock) {
+			LessonCatalog lessons, DeckCatalog decks, CurrentUser currentUser, Clock clock,
+			ApplicationEventPublisher events) {
 		this.lessonProgress = lessonProgress;
 		this.deckProgress = deckProgress;
 		this.lessons = lessons;
 		this.decks = decks;
 		this.currentUser = currentUser;
 		this.clock = clock;
+		this.events = events;
 	}
 
 	/** The ids (from the content files) of the domain's lessons that are done, sorted. */
 	@Transactional(readOnly = true)
-	List<String> completedLessons(String domainSlug) {
+	public List<String> completedLessons(String domainSlug) {
 		Map<UUID, String> externalIds = lessons.getLessons(domainSlug)
 			.stream()
 			.collect(Collectors.toMap(LessonRef::id, LessonRef::externalId));
@@ -62,7 +68,7 @@ class ProgressService {
 
 	/** The ids (from the content files) of the domain's decks that are done, sorted. */
 	@Transactional(readOnly = true)
-	List<String> completedDecks(String domainSlug) {
+	public List<String> completedDecks(String domainSlug) {
 		Map<UUID, String> externalIds = decks.getDecks(domainSlug)
 			.stream()
 			.collect(Collectors.toMap(DeckRef::id, DeckRef::externalId));
@@ -76,7 +82,10 @@ class ProgressService {
 	@Transactional
 	void markLessonDone(String domainSlug, String lessonId) {
 		LessonRef lesson = lessons.getLesson(domainSlug, lessonId);
-		lessonProgress.markDone(UUID.randomUUID(), currentUser.id(), lesson.id(), Instant.now(clock));
+		Instant now = Instant.now(clock);
+		if (lessonProgress.markDone(UUID.randomUUID(), currentUser.id(), lesson.id(), now) == 1) {
+			events.publishEvent(new LessonCompleted(currentUser.id(), lesson.id(), now));
+		}
 	}
 
 	@Transactional
@@ -88,7 +97,10 @@ class ProgressService {
 	@Transactional
 	void markDeckDone(String domainSlug, String deckId) {
 		DeckRef deck = decks.getDeck(domainSlug, deckId);
-		deckProgress.markDone(UUID.randomUUID(), currentUser.id(), deck.id(), Instant.now(clock));
+		Instant now = Instant.now(clock);
+		if (deckProgress.markDone(UUID.randomUUID(), currentUser.id(), deck.id(), now) == 1) {
+			events.publishEvent(new DeckCompleted(currentUser.id(), deck.id(), now));
+		}
 	}
 
 	@Transactional
