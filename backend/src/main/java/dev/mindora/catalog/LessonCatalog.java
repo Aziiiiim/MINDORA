@@ -1,7 +1,11 @@
 package dev.mindora.catalog;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,16 +29,20 @@ public class LessonCatalog {
 	}
 
 	public LessonRef getLesson(String domainSlug, String lessonId) {
-		Lesson lesson = findActive(domainSlug, lessonId);
-		return new LessonRef(lesson.getId(), lesson.getExternalId());
+		return LessonRef.of(findActive(domainSlug, lessonId));
 	}
 
 	public List<LessonRef> getLessons(String domainSlug) {
 		LearningDomain domain = domains.getActiveDomain(domainSlug);
 		return lessons.findByDomainIdAndArchivedAtIsNull(domain.getId())
 			.stream()
-			.map(lesson -> new LessonRef(lesson.getId(), lesson.getExternalId()))
+			.map(LessonRef::of)
 			.toList();
+	}
+
+	/** Lessons by database id, archived ones included: for personal data that outlives the content. */
+	public Map<UUID, LessonRef> findAllById(Collection<UUID> ids) {
+		return lessons.findAllById(ids).stream().map(LessonRef::of).collect(Collectors.toMap(LessonRef::id, Function.identity()));
 	}
 
 	LessonView read(String domainSlug, String lessonId) {
@@ -52,8 +60,13 @@ public class LessonCatalog {
 					"No lesson '%s' in domain '%s'.".formatted(lessonId, domain.getSlug())));
 	}
 
-	/** A lesson's database id, for references from other modules, and its id from the content files. */
-	public record LessonRef(UUID id, String externalId) {
+	/** A lesson's database id, for references from other modules, its id from the content files and its title. */
+	public record LessonRef(UUID id, String externalId, String title) {
+
+		private static LessonRef of(Lesson lesson) {
+			return new LessonRef(lesson.getId(), lesson.getExternalId(), lesson.getTitle());
+		}
+
 	}
 
 	record LessonView(LearningDomain domain, Lesson lesson) {

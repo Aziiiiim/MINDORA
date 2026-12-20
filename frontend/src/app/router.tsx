@@ -2,6 +2,7 @@ import { createBrowserRouter, Link, type RouteObject } from 'react-router'
 import { DomainPage } from '@/features/domains/DomainPage'
 import { DomainsPage } from '@/features/domains/DomainsPage'
 import { LessonPage } from '@/features/domains/LessonPage'
+import { NotesPage } from '@/features/notes/NotesPage'
 import { PlannedPage } from '@/features/placeholders/PlannedPage'
 import { ReviewPage } from '@/features/review/ReviewPage'
 import { TodayPage } from '@/features/today/TodayPage'
@@ -16,12 +17,7 @@ export const routes: RouteObject[] = [
       { path: 'domains', element: <DomainsPage /> },
       { path: 'domains/:slug', element: <DomainPage /> },
       { path: 'domains/:slug/lessons/:lessonId', element: <LessonPage /> },
-      {
-        path: 'notes',
-        element: (
-          <PlannedPage title="Notes" description="Notes linked to your domains and lessons will live here." />
-        ),
-      },
+      { path: 'notes', element: <NotesPage /> },
       {
         path: 'progress',
         element: (

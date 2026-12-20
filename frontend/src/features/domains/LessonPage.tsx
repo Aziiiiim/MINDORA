@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm'
 import { ApiError, errorMessage } from '@/api/client'
 import { QueryError } from '@/components/QueryError'
 import { Button } from '@/components/ui/button'
+import { LessonNotes } from '@/features/notes/LessonNotes'
 import { useDomain, useLesson, useProgress, useSetDone, type Lesson } from './api'
 import { spineColor } from './domainColor'
 import { nextLesson } from './path'
@@ -55,6 +56,7 @@ function LessonContent({ lesson }: { lesson: Lesson }) {
         </Markdown>
       </div>
       <LessonFooter lesson={lesson} />
+      <LessonNotes domainSlug={lesson.domainSlug} lessonId={lesson.id} />
     </>
   )
 }

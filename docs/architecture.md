@@ -58,7 +58,7 @@ repository's Git history keeps every previous version of the path.
 
 ## Data model
 
-Implemented so far: the catalog, `app_user`, `lesson_progress`, `deck_progress`, `card_state`, `review_log` and `activity_event`. The rest is the target for the next phases.
+Implemented so far: the catalog, `app_user`, `lesson_progress`, `deck_progress`, `card_state`, `review_log`, `activity_event` and `note`. The rest is the target for the next phases.
 
 ```
 ── Identity ──
@@ -85,7 +85,7 @@ deck_progress       (user_id, deck_id, completed_at)      -- marked by the learn
 card_state          (user_id, card_id, direction, phase, step, stability, difficulty, due_at, last_reviewed_at, introduced_at)
 review_log          (id, user_id, card_id, direction, rating, reviewed_at, duration_ms)  -- append-only
 activity_event      (id, user_id, type, ref_id, occurred_at, duration_ms)       -- append-only; type says what ref_id is
-note                (id, user_id, domain_id, lesson_id, body)
+note                (id, user_id, domain_id, lesson_id, body, created_at, updated_at)  -- lesson_id optional
 goal                (id, user_id, domain_id, title, target, due_date, status)
 ```
 
@@ -168,7 +168,7 @@ inbox (see below).
 | 1.2 Lessons | Lesson reader, marking a lesson as done, `app_user` and lesson progress | Done |
 | 1.3 Review | FSRS scheduler, review sessions, review log | Done |
 | 1.4 Today | Daily screen (cards due, next step of each path) and activity log; decks marked as done by the learner | Done |
-| 1.5 Notes | Notes linked to domains and lessons | |
+| 1.5 Notes | Notes linked to domains and lessons | Done |
 | 1.6 Quick capture | Add a card to any domain's inbox deck in a few seconds; captured cards are personal data, reviewable at once. From the laptop first, from the phone once deployed | |
 | 1.7 Study plan | The first domain's learning path written in full in the content repository (content only, no code); modules can be written earlier, as the learner progresses | |
 | 1.8 Deployment | Hosting choice, authentication, HTTPS, database backups, PWA installed on the iPhone | |
