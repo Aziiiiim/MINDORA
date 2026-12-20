@@ -220,12 +220,20 @@ class ContentReaderTests {
 	}
 
 	@Test
-	void requiresADomainFileInEveryFolder() throws IOException {
-		Files.createDirectories(root.resolve("notes"));
+	void requiresADomainFileInEveryFolderWithContent() throws IOException {
+		Files.createDirectories(root.resolve("spanish/lessons"));
 
 		assertThatExceptionOfType(InvalidContentException.class).isThrownBy(() -> reader.read(root))
 			.satisfies(ex -> assertThat(ex.errors())
-				.containsExactly("notes: missing domain.yaml (every folder here is a domain)"));
+				.containsExactly("spanish: missing domain.yaml (this folder has lessons, decks or a path)"));
+	}
+
+	@Test
+	void ignoresFoldersWithoutContent() throws IOException {
+		Files.createDirectories(root.resolve("sources/to-scan"));
+		Files.writeString(root.resolve("sources/to-scan/book.pdf"), "not content");
+
+		assertThat(reader.read(root).domains()).hasSize(1);
 	}
 
 	@Test
