@@ -1,6 +1,6 @@
 # ADR 0006 — Local only, single user, no authentication for now
 
-- **Status:** Accepted, amended on 2026-12-20 (deployment is the last MVP increment, 1.8)
+- **Status:** Accepted, amended on 2026-12-20 (deployment is the last MVP increment, 1.8); authentication superseded by [ADR 0008](0008-single-password.md)
 - **Date:** 2026-12-17
 
 ## Context
