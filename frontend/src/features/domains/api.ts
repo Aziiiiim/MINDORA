@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
+import { todayKey } from '@/features/today/api'
 
 export type LearningDomain = components['schemas']['LearningDomainResponse']
 export type LearningDomainDetail = components['schemas']['LearningDomainDetailResponse']
@@ -84,7 +85,7 @@ export function useSetDone(slug: string, kind: StepKind, id: string) {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: key })
       // The Today screen shows the next step of each path.
-      void queryClient.invalidateQueries({ queryKey: ['today'] })
+      void queryClient.invalidateQueries({ queryKey: todayKey })
     },
   })
 }

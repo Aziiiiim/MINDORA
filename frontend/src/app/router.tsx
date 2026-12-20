@@ -4,29 +4,14 @@ import { DomainsPage } from '@/features/domains/DomainsPage'
 import { LessonPage } from '@/features/domains/LessonPage'
 import { PlannedPage } from '@/features/placeholders/PlannedPage'
 import { ReviewPage } from '@/features/review/ReviewPage'
+import { TodayPage } from '@/features/today/TodayPage'
 import { AppShell } from './AppShell'
 
 export const routes: RouteObject[] = [
   {
     element: <AppShell />,
     children: [
-      {
-        index: true,
-        element: (
-          <PlannedPage
-            title="Today"
-            description="Your daily plan will live here: the cards due for review and the next step in each learning path."
-          >
-            <p>
-              Start by{' '}
-              <Link to="/domains" className="font-semibold text-primary underline underline-offset-4">
-                adding the domains you study
-              </Link>
-              .
-            </p>
-          </PlannedPage>
-        ),
-      },
+      { index: true, element: <TodayPage /> },
       { path: 'review', element: <ReviewPage /> },
       { path: 'domains', element: <DomainsPage /> },
       { path: 'domains/:slug', element: <DomainPage /> },

@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["today"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/session": {
         parameters: {
             query?: never;
@@ -177,6 +193,48 @@ export interface components {
             newCount: number;
             /** Format: date-time */
             nextDueAt: string | null;
+        };
+        ActivityResponse: {
+            /** Format: int32 */
+            reviews: number;
+            /** Format: int64 */
+            reviewSeconds: number;
+            /** Format: int32 */
+            lessonsCompleted: number;
+            /** Format: int32 */
+            decksCompleted: number;
+        };
+        NextStepResponse: {
+            /** @enum {string} */
+            type: "LESSON" | "DECK";
+            id: string;
+            title: string;
+            moduleTitle: string;
+        };
+        PathResponse: {
+            domainSlug: string;
+            domainName: string;
+            id: string;
+            title: string;
+            /** Format: int32 */
+            doneSteps: number;
+            /** Format: int32 */
+            totalSteps: number;
+            next: components["schemas"]["NextStepResponse"] | null;
+        };
+        ReviewResponse: {
+            /** Format: int32 */
+            dueCount: number;
+            /** Format: int32 */
+            newCount: number;
+            hasCardNow: boolean;
+            /** Format: date-time */
+            nextDueAt: string | null;
+        };
+        TodayResponse: {
+            review: components["schemas"]["ReviewResponse"];
+            paths: components["schemas"]["PathResponse"][];
+            activity: components["schemas"]["ActivityResponse"];
         };
         LearningDomainResponse: {
             slug: string;
@@ -332,6 +390,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewSessionResponse"];
+                };
+            };
+        };
+    };
+    today: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayResponse"];
                 };
             };
         };
