@@ -108,7 +108,7 @@ with a React single-page application ([ADR 0002](adr/0002-technology-stack.md)).
 | Module | Responsibility |
 |---|---|
 | `catalog` | Domains, learning paths, lessons, decks and cards; content import |
-| `identity` | The current user (`CurrentUser`); a single seeded user until authentication arrives |
+| `identity` | The current user (`CurrentUser`, a single seeded user) and the password that opens the app (ADR 0008) |
 | `progress` | Lessons and decks marked as done; reads the catalog, which never depends on it |
 | `review` | Spaced repetition scheduling (FSRS), review sessions, review log |
 | `notes` | Personal notes linked to domains and content items |

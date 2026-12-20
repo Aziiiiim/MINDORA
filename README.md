@@ -61,6 +61,10 @@ starts, for reviews and the day's activity; `mindora.review.new-cards-per-day` (
 the cards introduced each day. Personal settings go in `backend/config/application.properties`, which
 Spring Boot loads when it starts from `backend/` and Git ignores.
 
+Mindora is opened with a single password, `mindora.auth.password` (required: the backend does not
+start without it). Put it in `backend/config/application.properties`, never in the repository; when
+deployed, set the `MINDORA_AUTH_PASSWORD` environment variable.
+
 [`content-example/`](content-example) shows the format and is used by the tests.
 
 ### Run locally
@@ -79,8 +83,8 @@ npm run dev
 
 The API documentation is available at http://127.0.0.1:8080/swagger-ui/index.html.
 
-The application has no authentication yet and listens on `localhost` only.
-It must not be exposed on a network ([ADR 0006](docs/adr/0006-local-only-single-user-for-now.md)).
+Locally, the backend listens on `localhost` only. Every `/api` endpoint needs the password
+([ADR 0008](docs/adr/0008-single-password.md)).
 
 ### Tests and checks
 
