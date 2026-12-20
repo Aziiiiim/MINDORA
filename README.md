@@ -8,7 +8,7 @@ The first domains are Bahasa Indonesia, Software Engineering, Finance & Trading,
 New domains are data, not code: adding one never requires changes to the core platform.
 
 > **Status:** Phase 1 in progress. Content (domains, learning paths, lessons, cards) is imported from
-> files and browsable in the app.
+> files and browsable in the app; lessons can be marked as done and cards are reviewed with FSRS.
 > See the [roadmap](docs/architecture.md#roadmap).
 
 ## Tech stack
@@ -56,8 +56,9 @@ private repository, imported by the backend when it starts ([ADR 0004](docs/adr/
 By default the backend looks for `../mindora-content` next to this repository; set
 `mindora.content.dir` to change it. Without it, the app starts empty.
 
-Review settings: `mindora.review.new-cards-per-day` (10 by default) and `mindora.review.time-zone`
-(the machine's by default), which decides when a new day of reviews starts.
+Settings: `mindora.time-zone` (e.g. `Europe/Paris`, the machine's by default) decides when a new day
+starts, for reviews and the day's activity; `mindora.review.new-cards-per-day` (10 by default) limits
+the cards introduced each day.
 
 [`content-example/`](content-example) shows the format and is used by the tests.
 

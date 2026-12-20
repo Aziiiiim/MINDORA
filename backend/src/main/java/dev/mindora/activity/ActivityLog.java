@@ -1,0 +1,60 @@
+package dev.mindora.activity;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.EnumMap;
+import java.util.Map;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.mindora.identity.CurrentUser;
+
+/** What the learner has done, as other modules see it. */
+@Service
+@Transactional(readOnly = true)
+public class ActivityLog {
+
+	private final ActivityEventRepository events;
+
+	private final CurrentUser currentUser;
+
+	private final Clock clock;
+
+	ActivityLog(ActivityEventRepository events, CurrentUser currentUser, Clock clock) {
+		this.events = events;
+		this.currentUser = currentUser;
+		this.clock = clock;
+	}
+
+	/** The current user's activity since the start of their day, in their time zone. */
+	public DayActivity today() {
+		ZoneId zone = currentUser.zone();
+		Instant now = clock.instant();
+		Instant startOfToday = LocalDate.ofInstant(now, zone).atStartOfDay(zone).toInstant();
+
+		Map<ActivityType, TypeTotal> totals = new EnumMap<>(ActivityType.class);
+		for (TypeTotal total : events.totalsByType(currentUser.id(), startOfToday, now)) {
+			totals.put(total.type(), total);
+		}
+		TypeTotal reviews = totals.get(ActivityType.CARD_REVIEWED);
+		return new DayActivity(count(totals, ActivityType.CARD_REVIEWED),
+				Duration.ofMillis((reviews != null) ? reviews.durationMs() : 0),
+				count(totals, ActivityType.LESSON_COMPLETED), count(totals, ActivityType.DECK_COMPLETED));
+	}
+
+	private static int count(Map<ActivityType, TypeTotal> totals, ActivityType type) {
+		TypeTotal total = totals.get(type);
+		return (total != null) ? total.count().intValue() : 0;
+	}
+
+	/**
+	 * @param reviewTime time spent answering cards, from the durations the app measured
+	 */
+	public record DayActivity(int reviews, Duration reviewTime, int lessonsCompleted, int decksCompleted) {
+	}
+
+}

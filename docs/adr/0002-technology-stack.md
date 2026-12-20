@@ -23,7 +23,7 @@ progress.
 | Frontend | React, TypeScript, Vite, TanStack Query, Tailwind CSS, shadcn/ui |
 | Mobile | Progressive Web App (no native application) |
 | Backend tests | JUnit 5, AssertJ, Testcontainers (PostgreSQL), Spring Modulith tests |
-| Frontend tests | Vitest; Playwright for a few critical end-to-end flows |
+| Frontend tests | Vitest, Testing Library, MSW; Playwright for a few critical end-to-end flows, added with deployment (increment 1.8) |
 | CI | GitHub Actions |
 
 ## Alternatives considered

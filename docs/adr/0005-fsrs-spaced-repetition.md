@@ -32,7 +32,7 @@ and can be recomputed from the log, for example after a change of algorithm para
   v6.3.4) with its default parameters, and tested against the values of its own test suite. Rounding
   follows Python's (half to even). Parameters are not optimized on personal history yet: that needs
   months of reviews, which the log keeps.
-- **Days are calendar days in the learner's time zone** (`mindora.review.time-zone`), as in Anki,
+- **Days are calendar days in the learner's time zone** (`mindora.time-zone`), as in Anki,
   rather than 24-hour periods: a card due "tomorrow" can be reviewed at any time of that day.
 - **Each direction of a card is scheduled separately.** Recognizing a word and producing it are
   different skills. The reverse direction is introduced on a later day than the forward one.

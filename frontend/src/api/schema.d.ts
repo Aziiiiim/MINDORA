@@ -12,9 +12,25 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["markDone"];
+        put: operations["markLessonDone"];
         post?: never;
-        delete: operations["markNotDone"];
+        delete: operations["markLessonNotDone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/domains/{slug}/decks/{deckId}/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["markDeckDone"];
+        post?: never;
+        delete: operations["markDeckNotDone"];
         options?: never;
         head?: never;
         patch?: never;
@@ -30,6 +46,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["today"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -162,6 +194,48 @@ export interface components {
             /** Format: date-time */
             nextDueAt: string | null;
         };
+        ActivityResponse: {
+            /** Format: int32 */
+            reviews: number;
+            /** Format: int64 */
+            reviewSeconds: number;
+            /** Format: int32 */
+            lessonsCompleted: number;
+            /** Format: int32 */
+            decksCompleted: number;
+        };
+        NextStepResponse: {
+            /** @enum {string} */
+            type: "LESSON" | "DECK";
+            id: string;
+            title: string;
+            moduleTitle: string;
+        };
+        PathResponse: {
+            domainSlug: string;
+            domainName: string;
+            id: string;
+            title: string;
+            /** Format: int32 */
+            doneSteps: number;
+            /** Format: int32 */
+            totalSteps: number;
+            next: components["schemas"]["NextStepResponse"] | null;
+        };
+        ReviewResponse: {
+            /** Format: int32 */
+            dueCount: number;
+            /** Format: int32 */
+            newCount: number;
+            hasCardNow: boolean;
+            /** Format: date-time */
+            nextDueAt: string | null;
+        };
+        TodayResponse: {
+            review: components["schemas"]["ReviewResponse"];
+            paths: components["schemas"]["PathResponse"][];
+            activity: components["schemas"]["ActivityResponse"];
+        };
         LearningDomainResponse: {
             slug: string;
             name: string;
@@ -194,6 +268,7 @@ export interface components {
         };
         DomainProgressResponse: {
             completedLessons: string[];
+            completedDecks: string[];
         };
         LessonResponse: {
             id: string;
@@ -211,7 +286,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    markDone: {
+    markLessonDone: {
         parameters: {
             query?: never;
             header?: never;
@@ -232,13 +307,55 @@ export interface operations {
             };
         };
     };
-    markNotDone: {
+    markLessonNotDone: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 slug: string;
                 lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markDeckDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                deckId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markDeckNotDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                deckId: string;
             };
             cookie?: never;
         };
@@ -273,6 +390,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewSessionResponse"];
+                };
+            };
+        };
+    };
+    today: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayResponse"];
                 };
             };
         };

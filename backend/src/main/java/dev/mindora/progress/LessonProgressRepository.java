@@ -16,6 +16,7 @@ interface LessonProgressRepository extends JpaRepository<LessonProgress, UUID> {
 	/**
 	 * Marks a lesson as done. Idempotent and safe under concurrent requests: the unique constraint
 	 * absorbs duplicates, and the first completion date is kept.
+	 * @return 1 if the lesson was not done yet, 0 otherwise
 	 */
 	@Modifying
 	@Query(nativeQuery = true, value = """
@@ -23,7 +24,7 @@ interface LessonProgressRepository extends JpaRepository<LessonProgress, UUID> {
 			values (:id, :userId, :lessonId, :completedAt)
 			on conflict (user_id, lesson_id) do nothing
 			""")
-	void markDone(UUID id, UUID userId, UUID lessonId, Instant completedAt);
+	int markDone(UUID id, UUID userId, UUID lessonId, Instant completedAt);
 
 	@Modifying
 	@Query("delete from LessonProgress p where p.userId = :userId and p.lessonId = :lessonId")

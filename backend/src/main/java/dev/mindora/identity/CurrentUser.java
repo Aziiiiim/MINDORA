@@ -1,5 +1,6 @@
 package dev.mindora.identity;
 
+import java.time.ZoneId;
 import java.util.UUID;
 
 /**
@@ -9,5 +10,11 @@ import java.util.UUID;
 public interface CurrentUser {
 
 	UUID id();
+
+	/**
+	 * The user's time zone, which decides when their day starts: for reviews due "today", the daily
+	 * limit of new cards and the activity of the day.
+	 */
+	ZoneId zone();
 
 }

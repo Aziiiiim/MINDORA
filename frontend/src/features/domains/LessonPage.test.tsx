@@ -62,7 +62,7 @@ describe('LessonPage', () => {
       http.get('*/api/domains/bahasa-indonesia/lessons/m1-pronouns', () => HttpResponse.json(pronouns)),
       http.get('*/api/domains/bahasa-indonesia', () => HttpResponse.json(bahasa)),
       http.get('*/api/domains/bahasa-indonesia/progress', () =>
-        HttpResponse.json({ completedLessons: completed }),
+        HttpResponse.json({ completedLessons: completed, completedDecks: [] }),
       ),
       http.put('*/api/domains/bahasa-indonesia/lessons/:lessonId/completion', ({ params }) => {
         completed = [...completed, String(params.lessonId)]
