@@ -1,0 +1,11 @@
+# Only what the Dockerfile copies is needed; keep local files, secrets and build output out.
+.git
+.github
+.claude
+**/node_modules
+**/dist
+**/target
+backend/config
+docs
+content-example
+*.md

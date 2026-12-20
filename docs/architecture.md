@@ -138,10 +138,11 @@ Navigation: **Today** · **Review** · **Capture** · **Domains** · **Notes** (
 
 ### Runtime
 
-- Currently local only: Spring Boot application + PostgreSQL in Docker Compose
-  ([ADR 0006](adr/0006-local-only-single-user-for-now.md)).
-- Target deployment: a single container in which Spring Boot serves the compiled SPA (same origin,
-  cookie session authentication, no CORS), installed on the iPhone as a PWA.
+- Locally: the Spring Boot application and PostgreSQL in Docker Compose, on `localhost`.
+- Deployed on Railway ([deployment guide](deployment.md)): a single container in which Spring Boot
+  serves the API and the compiled web app (same origin, no CORS), a managed PostgreSQL, and HTTPS at
+  Railway's proxy. The content repository is cloned when the container starts. A single password
+  opens the app ([ADR 0008](adr/0008-single-password.md)). Installed on the iPhone from Safari.
 
 ## Roadmap
 
