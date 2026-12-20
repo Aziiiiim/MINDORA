@@ -8,7 +8,7 @@ The first domains are Bahasa Indonesia, Software Engineering, Finance & Trading,
 New domains are data, not code: adding one never requires changes to the core platform.
 
 > **Status:** Phase 1 in progress. Content (domains, learning paths, lessons, cards) is imported from
-> files and browsable in the app.
+> files and browsable in the app; lessons can be marked as done and cards are reviewed with FSRS.
 > See the [roadmap](docs/architecture.md#roadmap).
 
 ## Tech stack
