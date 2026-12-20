@@ -106,12 +106,16 @@ class TodayController {
 
 	}
 
-	/** @param reviewSeconds time spent answering cards today */
-	record ActivityResponse(int reviews, long reviewSeconds, int lessonsCompleted, int decksCompleted) {
+	/**
+	 * @param practised cards answered in free practice, outside their schedule
+	 * @param reviewSeconds time spent answering cards today, review and practice
+	 */
+	record ActivityResponse(int reviews, int practised, long reviewSeconds, int lessonsCompleted,
+			int decksCompleted) {
 
 		static ActivityResponse from(DayActivity day) {
-			return new ActivityResponse(day.reviews(), day.reviewTime().toSeconds(), day.lessonsCompleted(),
-					day.decksCompleted());
+			return new ActivityResponse(day.reviews(), day.practised(), day.reviewTime().toSeconds(),
+					day.lessonsCompleted(), day.decksCompleted());
 		}
 
 	}
