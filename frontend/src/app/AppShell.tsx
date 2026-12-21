@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
+import { SettingsMenu } from '@/features/settings/SettingsMenu'
 import { cn } from '@/lib/utils'
 import { NAV_ITEMS } from './navigation'
 
@@ -34,9 +35,12 @@ export function AppShell() {
         </nav>
       </aside>
 
-      <div className="flex min-h-dvh min-w-0 flex-col">
-        <header className="px-5 pt-5 md:hidden">
-          <Wordmark />
+      <div className="relative flex min-h-dvh min-w-0 flex-col">
+        <header className="flex items-center justify-between pt-3 pr-3 pl-5 md:absolute md:top-2 md:right-3 md:p-0">
+          <div className="md:hidden">
+            <Wordmark />
+          </div>
+          <SettingsMenu />
         </header>
 
         <main className="w-full max-w-[46rem] flex-1 px-5 pt-6 pb-28 md:px-12 md:py-14">

@@ -1,16 +1,17 @@
 /**
  * Colours for domain "spines", chosen to sit together like books on a shelf.
- * Each one keeps at least a 3:1 contrast against white, as required for meaningful graphics.
+ * Their values are in index.css, for each theme. Each one keeps at least a 3:1 contrast against the
+ * cards and the page, as required for meaningful graphics.
  */
 export const SPINE_COLORS = [
-  '#0e7c66', // pandan
-  '#3d4fc4', // indigo
-  '#b07607', // saffron
-  '#8a4b2a', // teak
-  '#8e3a7e', // plum
-  '#1c7fa6', // lagoon
-  '#5f6d1b', // olive
-  '#c2415b', // hibiscus
+  'var(--spine-pandan)',
+  'var(--spine-indigo)',
+  'var(--spine-saffron)',
+  'var(--spine-teak)',
+  'var(--spine-plum)',
+  'var(--spine-lagoon)',
+  'var(--spine-olive)',
+  'var(--spine-hibiscus)',
 ] as const
 
 /** Returns a stable colour for a domain, derived from its slug (FNV-1a hash). */

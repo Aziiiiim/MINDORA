@@ -5,7 +5,11 @@ import { RouterProvider } from 'react-router/dom'
 import { createQueryClient } from './app/queryClient'
 import { router } from './app/router'
 import { SessionGate } from './features/session/SessionGate'
+import { applyTheme, currentTheme } from './features/settings/theme'
 import './index.css'
+
+// index.html has already set the theme; this matches the browser's interface to it.
+applyTheme(currentTheme())
 
 const queryClient = createQueryClient()
 
