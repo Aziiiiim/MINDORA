@@ -18,7 +18,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <TodayPage /> },
       { path: 'review', element: <ReviewPage /> },
       { path: 'review/practice', element: <PracticeDecksPage /> },
-      { path: 'review/practice/:slug/:deckId', element: <PracticePage /> },
+      { path: 'review/practice/session', element: <PracticePage /> },
       { path: 'domains', element: <DomainsPage /> },
       { path: 'domains/:slug', element: <DomainPage /> },
       { path: 'domains/:slug/lessons/:lessonId', element: <LessonPage /> },

@@ -1,7 +1,9 @@
 package dev.mindora.review;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -10,14 +12,17 @@ import jakarta.validation.constraints.PositiveOrZero;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.mindora.review.PracticeService.DeckKey;
 import dev.mindora.review.PracticeService.PracticeCard;
 import dev.mindora.review.PracticeService.PracticeDeck;
 import dev.mindora.review.fsrs.Rating;
@@ -38,9 +43,20 @@ class PracticeController {
 		return service.decks().stream().map(PracticeDeckResponse::from).toList();
 	}
 
-	@GetMapping("/decks/{slug}/{deckId}/cards")
-	List<PracticeCardResponse> cards(@PathVariable String slug, @PathVariable String deckId) {
-		return service.cards(slug, deckId).stream().map(PracticeCardResponse::from).toList();
+	/** @param deck the decks to practise together, each as {@code <domain slug>/<deck id>} */
+	@GetMapping("/cards")
+	List<PracticeCardResponse> cards(@RequestParam List<String> deck) {
+		Set<DeckKey> decks = deck.stream().map(PracticeController::parseDeck).collect(Collectors.toSet());
+		return service.cards(decks).stream().map(PracticeCardResponse::from).toList();
+	}
+
+	private static DeckKey parseDeck(String value) {
+		String[] parts = value.split("/", -1);
+		if (parts.length != 2) {
+			throw new ErrorResponseException(HttpStatus.BAD_REQUEST, ProblemDetail.forStatusAndDetail(
+					HttpStatus.BAD_REQUEST, "'%s' is not a deck: expected '<domain>/<deck>'.".formatted(value)), null);
+		}
+		return new DeckKey(parts[0], parts[1]);
 	}
 
 	@PostMapping(path = "/answers", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -62,13 +78,13 @@ class PracticeController {
 
 	/** {@code prompt} is the side shown first: the front, or the back the other way round. */
 	record PracticeCardResponse(UUID cardId, Direction direction, String prompt, String answer,
-			@Schema(types = { "string", "null" }) String note) {
+			@Schema(types = { "string", "null" }) String note, String domainName, String deckTitle) {
 
 		static PracticeCardResponse from(PracticeCard practice) {
 			var card = practice.card();
 			boolean forward = practice.direction() == Direction.FORWARD;
 			return new PracticeCardResponse(card.id(), practice.direction(), forward ? card.front() : card.back(),
-					forward ? card.back() : card.front(), card.note());
+					forward ? card.back() : card.front(), card.note(), card.domainName(), card.deckTitle());
 		}
 
 	}

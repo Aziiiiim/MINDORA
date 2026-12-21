@@ -14,11 +14,18 @@ export function usePracticeDecks() {
   })
 }
 
-export function usePracticeCards(slug: string, deckId: string) {
+/** How a deck is named in the page's address and in the API: `<domain slug>/<deck id>`. */
+export const deckKey = (deck: PracticeDeck) => `${deck.domainSlug}/${deck.deckId}`
+
+/** The address that practises these decks together. */
+export function practicePath(deckKeys: string[]) {
+  return `/review/practice/session?${new URLSearchParams(deckKeys.map((key) => ['deck', key]))}`
+}
+
+export function usePracticeCards(deckKeys: string[]) {
   return useQuery({
-    queryKey: ['practice', 'cards', slug, deckId],
-    queryFn: () =>
-      unwrap(api.GET('/api/practice/decks/{slug}/{deckId}/cards', { params: { path: { slug, deckId } } })),
+    queryKey: ['practice', 'cards', deckKeys],
+    queryFn: () => unwrap(api.GET('/api/practice/cards', { params: { query: { deck: deckKeys } } })),
     // The loop runs on the cards loaded at the start; reloading them would restart it.
     staleTime: Infinity,
     refetchOnWindowFocus: false,

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { ApiError, errorMessage } from '@/api/client'
 import { QueryError } from '@/components/QueryError'
 import { CardBadge, Flashcard } from '@/features/review/Flashcard'
@@ -8,20 +8,28 @@ import { BackToReview } from './PracticeDecksPage'
 import { cardKey, nextQueue, shuffled } from './queue'
 
 export function PracticePage() {
-  const { slug = '', deckId = '' } = useParams()
-  const cards = usePracticeCards(slug, deckId)
+  const [searchParams] = useSearchParams()
+  const deckKeys = searchParams.getAll('deck')
+
+  if (deckKeys.length === 0) return <Navigate to="/review/practice" replace />
+  // Keyed by decks, so that other decks start a new loop.
+  return <PracticeSession key={deckKeys.join()} deckKeys={deckKeys} />
+}
+
+function PracticeSession({ deckKeys }: { deckKeys: string[] }) {
+  const cards = usePracticeCards(deckKeys)
 
   return (
     <>
       <BackToReview to="/review/practice" label="All decks" />
       {cards.isPending && (
         <p aria-busy="true" className="text-muted-foreground">
-          Loading the deck…
+          Loading the cards…
         </p>
       )}
       {cards.isError &&
         (cards.error instanceof ApiError && cards.error.status === 404 ? (
-          <p>This deck doesn’t exist, or is no longer in the content repository.</p>
+          <p>One of these decks doesn’t exist, or is no longer in the content repository.</p>
         ) : (
           <QueryError error={cards.error} onRetry={() => cards.refetch()} />
         ))}
@@ -31,35 +39,34 @@ export function PracticePage() {
             There is nothing to practise yet. Finish a lesson of this deck’s module to open it.
           </p>
         ) : (
-          <PracticeLoop cards={cards.data} />
+          <PracticeLoop cards={cards.data} showDeck={deckKeys.length > 1} />
         ))}
     </>
   )
 }
 
-/** Goes through the deck in random order, round after round, until the learner leaves. */
-function PracticeLoop({ cards }: { cards: PracticeCard[] }) {
+/** Goes through the cards in random order, again and again, until the learner leaves. */
+function PracticeLoop({ cards, showDeck }: { cards: PracticeCard[]; showDeck: boolean }) {
   const [queue, setQueue] = useState(() => shuffled(cards))
-  const [round, setRound] = useState(1)
-  const [answered, setAnswered] = useState(0)
+  // Tells two showings of the same card apart, so that each one starts hidden.
+  const [showing, setShowing] = useState(0)
   const practise = usePractise()
   const card = queue[0]
 
   return (
     <div className="grid gap-3">
-      <p className="flex justify-between text-sm text-muted-foreground tabular-nums">
-        <span>Round {round}</span>
-        <span>
-          {answered} answered · {queue.length} left in this round
-        </span>
-      </p>
       <Flashcard
-        key={`${cardKey(card)}-${answered}`}
+        key={`${cardKey(card)}-${showing}`}
         prompt={card.prompt}
         answer={card.answer}
         note={card.note}
         context={
           <>
+            {showDeck && (
+              <span>
+                {card.domainName}, {card.deckTitle}
+              </span>
+            )}
             <CardBadge>Practice</CardBadge>
             {card.direction === 'REVERSE' && <CardBadge>Other way round</CardBadge>}
           </>
@@ -68,10 +75,8 @@ function PracticeLoop({ cards }: { cards: PracticeCard[] }) {
         pending={false}
         onRate={(rating, durationMs) => {
           practise.mutate({ cardId: card.cardId, direction: card.direction, rating, durationMs })
-          const next = nextQueue(queue, rating === 'AGAIN', cards)
-          setQueue(next.queue)
-          if (next.newRound) setRound((value) => value + 1)
-          setAnswered((value) => value + 1)
+          setQueue(nextQueue(queue, rating === 'AGAIN', cards))
+          setShowing((value) => value + 1)
         }}
       />
       {practise.isError && (

@@ -89,14 +89,17 @@ class PracticeService {
 		return List.copyOf(result.values());
 	}
 
-	/** A deck's cards to practise, in deck order; the client shuffles them. 404 for an unknown deck. */
+	/**
+	 * The cards to practise in these decks, of any domain, in review order; the client shuffles them.
+	 * 404 if one of the decks is unknown.
+	 */
 	@Transactional(readOnly = true)
-	List<PracticeCard> cards(String domainSlug, String deckId) {
-		decks.getDeck(domainSlug, deckId);
+	List<PracticeCard> cards(Set<DeckKey> chosenDecks) {
+		chosenDecks.forEach(deck -> decks.getDeck(deck.domainSlug(), deck.deckId()));
 		Practicable practicable = practicable();
 		List<PracticeCard> result = new ArrayList<>();
 		for (ReviewableCard card : cards.reviewableCards()) {
-			if (!card.domainSlug().equals(domainSlug) || !card.deckId().equals(deckId)) {
+			if (!chosenDecks.contains(new DeckKey(card.domainSlug(), card.deckId()))) {
 				continue;
 			}
 			for (Direction direction : practicable.directions(card)) {
@@ -161,7 +164,8 @@ class PracticeService {
 
 	}
 
-	private record DeckKey(String domainSlug, String deckId) {
+	/** A deck, by its domain and its id from the content files. */
+	record DeckKey(String domainSlug, String deckId) {
 	}
 
 	private record Seen(UUID cardId, Direction direction) {
