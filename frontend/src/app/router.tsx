@@ -5,6 +5,7 @@ import { DomainsPage } from '@/features/domains/DomainsPage'
 import { LessonPage } from '@/features/domains/LessonPage'
 import { NotesPage } from '@/features/notes/NotesPage'
 import { PlannedPage } from '@/features/placeholders/PlannedPage'
+import { DeckPage } from '@/features/review/DeckPage'
 import { ReviewPage } from '@/features/review/ReviewPage'
 import { SessionPage } from '@/features/review/SessionPage'
 import { TodayPage } from '@/features/today/TodayPage'
@@ -20,6 +21,7 @@ export const routes: RouteObject[] = [
       { path: 'domains', element: <DomainsPage /> },
       { path: 'domains/:slug', element: <DomainPage /> },
       { path: 'domains/:slug/lessons/:lessonId', element: <LessonPage /> },
+      { path: 'domains/:slug/decks/:deckId', element: <DeckPage /> },
       { path: 'capture', element: <CapturePage /> },
       { path: 'notes', element: <NotesPage /> },
       {

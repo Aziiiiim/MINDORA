@@ -16,14 +16,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.mindora.review.ReviewService.CardWithStatus;
+import dev.mindora.review.ReviewService.DeckCards;
 import dev.mindora.review.ReviewService.DeckKey;
 import dev.mindora.review.ReviewService.DeckOverview;
 import dev.mindora.review.ReviewService.SessionCard;
@@ -41,6 +46,11 @@ class ReviewController {
 	@GetMapping("/decks")
 	List<ReviewDeckResponse> decks() {
 		return service.decks().stream().map(ReviewDeckResponse::from).toList();
+	}
+
+	@GetMapping("/decks/{slug}/{deckId}")
+	DeckCardsResponse deck(@PathVariable String slug, @PathVariable String deckId) {
+		return DeckCardsResponse.from(service.deck(new DeckKey(slug, deckId)));
 	}
 
 	/**
@@ -63,6 +73,20 @@ class ReviewController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void answer(@Valid @RequestBody AnswerRequest request) {
 		service.answer(request.cardId(), request.direction(), request.answer(), request.durationMs());
+	}
+
+	/** Sets a card aside: it is not drawn any more. Idempotent. */
+	@PutMapping("/cards/{cardId}/mastered")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void setAside(@PathVariable UUID cardId) {
+		service.setMastered(cardId, true);
+	}
+
+	/** Brings a mastered card back among the known ones. Idempotent. */
+	@DeleteMapping("/cards/{cardId}/mastered")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void bringBack(@PathVariable UUID cardId) {
+		service.setMastered(cardId, false);
 	}
 
 	private static DeckKey parseDeck(String value) {
@@ -97,6 +121,25 @@ class ReviewController {
 			return new CountsResponse(counts.getOrDefault(CardStatus.NEW, 0),
 					counts.getOrDefault(CardStatus.NOT_KNOWN, 0), counts.getOrDefault(CardStatus.HARD, 0),
 					counts.getOrDefault(CardStatus.KNOWN, 0), counts.getOrDefault(CardStatus.MASTERED, 0));
+		}
+
+	}
+
+	record DeckCardsResponse(String domainName, String deckTitle, List<DeckCardResponse> cards) {
+
+		static DeckCardsResponse from(DeckCards deck) {
+			return new DeckCardsResponse(deck.domainName(), deck.deckTitle(),
+					deck.cards().stream().map(DeckCardResponse::from).toList());
+		}
+
+	}
+
+	record DeckCardResponse(UUID cardId, String front, String back,
+			@Schema(types = { "string", "null" }) String note, CardStatus status) {
+
+		static DeckCardResponse from(CardWithStatus item) {
+			var card = item.card();
+			return new DeckCardResponse(card.id(), card.front(), card.back(), card.note(), item.status());
 		}
 
 	}

@@ -5,6 +5,8 @@ import { todayKey } from '@/features/today/api'
 import type { SessionSettings } from './settings'
 
 export type ReviewDeck = components['schemas']['ReviewDeckResponse']
+export type Deck = components['schemas']['DeckCardsResponse']
+export type DeckCard = components['schemas']['DeckCardResponse']
 export type SessionCard = components['schemas']['SessionCardResponse']
 export type AnswerRequest = components['schemas']['AnswerRequest']
 export type Answer = AnswerRequest['answer']
@@ -16,6 +18,35 @@ export function useReviewDecks() {
   return useQuery({
     queryKey: decksKey,
     queryFn: () => unwrap(api.GET('/api/review/decks')),
+  })
+}
+
+/** A deck's cards, in deck order, with their status. */
+export function useDeck(slug: string, deckId: string) {
+  return useQuery({
+    queryKey: [...decksKey, slug, deckId],
+    queryFn: () => unwrap(api.GET('/api/review/decks/{slug}/{deckId}', { params: { path: { slug, deckId } } })),
+  })
+}
+
+/** Sets a card aside, or brings it back among the known ones. */
+export function useSetMastered(slug: string, deckId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ cardId, mastered }: { cardId: string; mastered: boolean }) => {
+      const params = { params: { path: { cardId } } }
+      return unwrap(
+        mastered
+          ? api.PUT('/api/review/cards/{cardId}/mastered', params)
+          : api.DELETE('/api/review/cards/{cardId}/mastered', params),
+      )
+    },
+    onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: todayKey })
+      // Every deck list counts mastered cards. Waits for this deck, so the button changes with the card.
+      void queryClient.invalidateQueries({ queryKey: decksKey, exact: true })
+      await queryClient.invalidateQueries({ queryKey: [...decksKey, slug, deckId] })
+    },
   })
 }
 

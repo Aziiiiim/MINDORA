@@ -66,6 +66,17 @@ describe('Review settings', () => {
     expect(screen.getByRole('button', { name: 'Choose a deck' })).toBeDisabled()
   })
 
+  it('links to the cards of each deck, and opens with the deck of the address chosen', async () => {
+    renderPage(<ReviewPage />, { path: '/review', url: '/review?deck=bahasa-indonesia/m1-core' })
+
+    expect(await screen.findByRole('checkbox', { name: 'First sentences' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Introductions' })).not.toBeChecked()
+    expect(screen.getByRole('link', { name: 'Cards of Introductions' })).toHaveAttribute(
+      'href',
+      '/domains/bahasa-indonesia/decks/m2-introductions',
+    )
+  })
+
   it('tells how many cards the session will have', async () => {
     const user = userEvent.setup()
     renderPage(<ReviewPage />)

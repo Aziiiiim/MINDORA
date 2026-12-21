@@ -21,7 +21,8 @@ repeating a deck freely had to live in a separate practice mode that counted for
   never gone through in order.
 - Each card has **one status**, both ways: `NOT_KNOWN`, `HARD`, `KNOWN` or `MASTERED`, or none while it
   is new. The learner's last answer is the status: their judgment is trusted, not second-guessed.
-- A **mastered** card is never drawn.
+- A **mastered** card is never drawn. The deck's page lists every card with its status, and brings a
+  mastered card back among the known ones.
 - Within a session, cards are learnt **in groups of five**: a group alone, then every group so far
   mixed, then the next group. A card not known comes back after two others, a hard one after four. It
   leaves the round once known, twice in a row if it was new or not known.

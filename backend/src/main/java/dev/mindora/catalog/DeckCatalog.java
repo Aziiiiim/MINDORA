@@ -29,22 +29,26 @@ public class DeckCatalog {
 		Deck deck = decks.findByDomainIdAndExternalIdAndArchivedAtIsNull(domain.getId(), deckId)
 			.orElseThrow(() -> CatalogErrors
 				.notFound("No deck '%s' in domain '%s'.".formatted(deckId, domain.getSlug())));
-		return DeckRef.of(deck);
+		return DeckRef.of(deck, domain);
 	}
 
 	public List<DeckRef> getDecks(String domainSlug) {
 		LearningDomain domain = domains.getActiveDomain(domainSlug);
 		return decks.findByDomainIdAndArchivedAtIsNullOrderByTitleAsc(domain.getId())
 			.stream()
-			.map(DeckRef::of)
+			.map(deck -> DeckRef.of(deck, domain))
 			.toList();
 	}
 
-	/** A deck's database id, for references from other modules, and its id from the content files. */
-	public record DeckRef(UUID id, String externalId) {
+	/**
+	 * A deck, without its cards.
+	 * @param id its database id, for references from other modules
+	 * @param externalId its id from the content files
+	 */
+	public record DeckRef(UUID id, String externalId, String title, String domainName) {
 
-		private static DeckRef of(Deck deck) {
-			return new DeckRef(deck.getId(), deck.getExternalId());
+		private static DeckRef of(Deck deck, LearningDomain domain) {
+			return new DeckRef(deck.getId(), deck.getExternalId(), deck.getTitle(), domain.getName());
 		}
 
 	}
