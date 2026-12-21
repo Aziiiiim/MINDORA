@@ -7,6 +7,20 @@
     <meta name="theme-color" content="#f6f7fa" />
     <meta name="description" content="Mindora, a personal learning platform." />
     <title>Mindora</title>
+    <script>
+      // Before the first paint, so that a dark screen never flashes white. The device's preference
+      // applies until a theme is chosen in the settings (src/features/settings/theme.ts).
+      ;(function () {
+        var theme = null
+        try {
+          theme = localStorage.getItem('mindora.theme')
+        } catch (error) {
+          // Storage unavailable: follow the device.
+        }
+        var dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.classList.toggle('dark', dark)
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

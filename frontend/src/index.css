@@ -83,9 +83,61 @@
     --sidebar-accent-foreground: #1e2740;
     --sidebar-border: #dde1ea;
     --sidebar-ring: #0e7c66;
+    /* Domain spines, see domainColor.ts. */
+    --spine-pandan: #0e7c66;
+    --spine-indigo: #3d4fc4;
+    --spine-saffron: #b07607;
+    --spine-teak: #8a4b2a;
+    --spine-plum: #8e3a7e;
+    --spine-lagoon: #1c7fa6;
+    --spine-olive: #5f6d1b;
+    --spine-hibiscus: #c2415b;
+    color-scheme: light;
 }
 
-/* No dark theme yet: it will be designed deliberately rather than inherited from defaults. */
+.dark {
+    /* The same palette at night: the indigo ink becomes the paper, pandan green gets lighter. */
+    --background: #121829;
+    --foreground: #e4e8f2;
+    --card: #1b2338;
+    --card-foreground: #e4e8f2;
+    --popover: #222b43;
+    --popover-foreground: #e4e8f2;
+    --primary: #4cc2a5;
+    --primary-foreground: #0a2a23;
+    --secondary: #28324c;
+    --secondary-foreground: #e4e8f2;
+    --muted: #28324c;
+    --muted-foreground: #a3acc2;
+    --accent: #1f3d42;
+    --accent-foreground: #a5e3d3;
+    --destructive: #f2858b;
+    --border: #323d5a;
+    --input: #4a5677;
+    --ring: #4cc2a5;
+    --chart-1: #4cc2a5;
+    --chart-2: #7485ea;
+    --chart-3: #d69a2b;
+    --chart-4: #c06fb0;
+    --chart-5: #45a5cc;
+    --sidebar: #161d31;
+    --sidebar-foreground: #e4e8f2;
+    --sidebar-primary: #4cc2a5;
+    --sidebar-primary-foreground: #0a2a23;
+    --sidebar-accent: #252f49;
+    --sidebar-accent-foreground: #e4e8f2;
+    --sidebar-border: #323d5a;
+    --sidebar-ring: #4cc2a5;
+    --spine-pandan: #2fa58a;
+    --spine-indigo: #7485ea;
+    --spine-saffron: #d69a2b;
+    --spine-teak: #bd7850;
+    --spine-plum: #c06fb0;
+    --spine-lagoon: #45a5cc;
+    --spine-olive: #96a544;
+    --spine-hibiscus: #e0708a;
+    color-scheme: dark;
+}
 
 @layer base {
   * {
