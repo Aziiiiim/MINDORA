@@ -73,7 +73,7 @@ describe('DomainPage', () => {
     expect(screen.getByText('Questions').closest('li')).toHaveTextContent('1 card')
   })
 
-  it('links each lesson to its reader and marks the lessons that are done', async () => {
+  it('links each lesson to its reader and each deck to its cards, and marks the lessons that are done', async () => {
     server.use(http.get('*/api/domains/bahasa-indonesia', () => HttpResponse.json(bahasa)))
     withProgress(['m1-pronouns'])
 
@@ -82,7 +82,10 @@ describe('DomainPage', () => {
     const lesson = await screen.findByRole('link', { name: /Je, tu, nous/ })
     expect(lesson).toHaveAttribute('href', '/domains/bahasa-indonesia/lessons/m1-pronouns')
     expect(await within(lesson).findByText('Done')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /First sentences/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /First sentences/ })).toHaveAttribute(
+      'href',
+      '/domains/bahasa-indonesia/decks/m1-core',
+    )
   })
 
   it('lets the learner mark a deck as done, and undo it', async () => {

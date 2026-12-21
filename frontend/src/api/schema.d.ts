@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/review/cards/{cardId}/mastered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setAside"];
+        post?: never;
+        delete: operations["bringBack"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notes/{id}": {
         parameters: {
             query?: never;
@@ -172,6 +188,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["decks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/decks/{slug}/{deckId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["deck"];
         put?: never;
         post?: never;
         delete?: never;
@@ -385,6 +417,20 @@ export interface components {
             started: boolean;
             counts: components["schemas"]["CountsResponse"];
         };
+        DeckCardResponse: {
+            /** Format: uuid */
+            cardId: string;
+            front: string;
+            back: string;
+            note: string | null;
+            /** @enum {string} */
+            status: "NEW" | "NOT_KNOWN" | "HARD" | "KNOWN" | "MASTERED";
+        };
+        DeckCardsResponse: {
+            domainName: string;
+            deckTitle: string;
+            cards: components["schemas"]["DeckCardResponse"][];
+        };
         LearningDomainResponse: {
             slug: string;
             name: string;
@@ -435,6 +481,46 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    setAside: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    bringBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     edit: {
         parameters: {
             query?: never;
@@ -827,6 +913,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewDeckResponse"][];
+                };
+            };
+        };
+    };
+    deck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                deckId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckCardsResponse"];
                 };
             };
         };

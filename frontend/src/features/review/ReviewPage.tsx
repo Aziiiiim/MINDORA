@@ -1,10 +1,12 @@
+import { ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryError } from '@/components/QueryError'
 import { Button } from '@/components/ui/button'
 import { spineColor } from '@/features/domains/domainColor'
 import { useReviewDecks, type ReviewDeck } from './api'
+import { Chip } from './Chip'
 import {
   cardCount,
   COUNTS,
@@ -53,7 +55,9 @@ export function ReviewPage() {
 
 function SessionForm({ decks }: { decks: ReviewDeck[] }) {
   const navigate = useNavigate()
-  const [chosenDecks, setChosenDecks] = useState<ReadonlySet<string>>(new Set())
+  // A deck's page links here with that deck already chosen.
+  const [searchParams] = useSearchParams()
+  const [chosenDecks, setChosenDecks] = useState<ReadonlySet<string>>(() => new Set(searchParams.getAll('deck')))
   const [chosenStatuses, setChosenStatuses] = useState<ReadonlySet<DrawnStatus>>(new Set(STATUSES))
   const [count, setCount] = useState<number | null>(10)
   const [direction, setDirection] = useState<SessionDirection>('FORWARD')
@@ -150,13 +154,16 @@ function DeckList({ label, decks, chosen, onToggle }: DeckListProps) {
         {decks.map((deck) => {
           const key = deckKey(deck)
           return (
-            <li key={key}>
-              <label className="relative flex cursor-pointer items-center gap-4 overflow-hidden rounded-r-lg border border-l-0 bg-card py-3 pr-4 pl-6 hover:bg-accent/40 has-checked:bg-accent/60 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
-                <span
-                  aria-hidden
-                  className="absolute inset-y-0 left-0 w-2"
-                  style={{ backgroundColor: spineColor(deck.domainSlug) }}
-                />
+            <li
+              key={key}
+              className="relative flex overflow-hidden rounded-r-lg border border-l-0 bg-card pl-2 has-checked:bg-accent/60"
+            >
+              <span
+                aria-hidden
+                className="absolute inset-y-0 left-0 w-2"
+                style={{ backgroundColor: spineColor(deck.domainSlug) }}
+              />
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 py-3 pl-4 hover:bg-accent/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-focus-visible:ring-inset">
                 <input
                   type="checkbox"
                   checked={chosen.has(key)}
@@ -171,6 +178,13 @@ function DeckList({ label, decks, chosen, onToggle }: DeckListProps) {
                   </span>
                 </span>
               </label>
+              <Link
+                to={`/domains/${deck.domainSlug}/decks/${deck.deckId}`}
+                aria-label={`Cards of ${deck.deckTitle}`}
+                className="grid w-12 shrink-0 place-items-center rounded-r-lg text-muted-foreground outline-none hover:bg-accent/40 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+              >
+                <ChevronRight aria-hidden className="size-5" />
+              </Link>
             </li>
           )
         })}
@@ -196,24 +210,6 @@ function Choices({ label, children }: { label: string; children: ReactNode }) {
       <legend className="mb-3 text-lg font-semibold">{label}</legend>
       <div className="flex flex-wrap gap-2">{children}</div>
     </fieldset>
-  )
-}
-
-type ChipProps = {
-  type: 'radio' | 'checkbox'
-  name: string
-  checked: boolean
-  onChange: () => void
-  children: ReactNode
-}
-
-/** A native radio button or checkbox, drawn as a button. */
-function Chip({ children, ...input }: ChipProps) {
-  return (
-    <label className="relative grid h-11 min-w-12 cursor-pointer place-items-center rounded-lg border bg-card px-4 hover:bg-accent/40 has-checked:border-primary has-checked:bg-primary/10 has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
-      <input {...input} className="sr-only" />
-      <span>{children}</span>
-    </label>
   )
 }
 

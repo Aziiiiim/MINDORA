@@ -101,6 +101,47 @@ class ReviewApiIntegrationTests {
 	}
 
 	@Test
+	void listsTheCardsOfADeckInItsOrderWithTheirStatus() {
+		answer("gracias", "FORWARD", "HARD");
+
+		var json = assertThat(mvc.get().uri("/api/review/decks/spanish-example/greetings-cards")).hasStatusOk()
+			.bodyJson();
+		json.extractingPath("$.deckTitle").isEqualTo("Greetings");
+		json.extractingPath("$.domainName").isEqualTo("Spanish (example)");
+		json.extractingPath("$.cards[*].front").asArray().containsExactly("Hola.", "Buenos días.", "Gracias.");
+		json.extractingPath("$.cards[*].status").asArray().containsExactly("NEW", "NEW", "HARD");
+		assertThat(mvc.get().uri("/api/review/decks/spanish-example/nope")).hasStatus(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void setsACardAsideAndBringsItBackAmongTheKnownOnes() {
+		String mastered = "/api/review/cards/%s/mastered".formatted(cardId("hola"));
+
+		assertThat(mvc.put().uri(mastered)).hasStatus(HttpStatus.NO_CONTENT);
+		assertPrompts("MASTERED").containsExactly("Hola.");
+
+		assertThat(mvc.delete().uri(mastered)).hasStatus(HttpStatus.NO_CONTENT);
+		assertPrompts("MASTERED").isEmpty();
+		assertPrompts("KNOWN").containsExactly("Hola.");
+		assertThat(jdbc.queryForObject("select count(*) from review_log", Integer.class)).as("not answers").isZero();
+	}
+
+	@Test
+	void bringingBackACardThatIsNotMasteredChangesNothing() {
+		answer("hola", "FORWARD", "NOT_KNOWN");
+
+		assertThat(mvc.delete().uri("/api/review/cards/%s/mastered".formatted(cardId("hola"))))
+			.hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(mvc.delete().uri("/api/review/cards/%s/mastered".formatted(cardId("gracias"))))
+			.hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(mvc.delete().uri("/api/review/cards/%s/mastered".formatted(UUID.randomUUID())))
+			.hasStatus(HttpStatus.NOT_FOUND);
+
+		assertPrompts("NOT_KNOWN").containsExactly("Hola.");
+		assertPrompts("NEW").containsExactlyInAnyOrder("Buenos días.", "Gracias.");
+	}
+
+	@Test
 	void countsTheCardsOfEachDeckByStatus() {
 		answer("hola", "FORWARD", "MASTERED");
 		answer("gracias", "FORWARD", "HARD");

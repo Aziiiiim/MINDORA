@@ -140,10 +140,13 @@ function DeckRow({ step, domainSlug, done, progressLoaded }: PathStepRowProps) {
         ) : (
           <Layers aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         )}
-        <span className="grid flex-1 gap-0.5">
+        <Link
+          to={`/domains/${domainSlug}/decks/${step.id}`}
+          className="grid min-w-0 flex-1 gap-0.5 rounded-md outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           <span>{step.title}</span>
           <span className="text-sm text-muted-foreground">Deck · {cards}</span>
-        </span>
+        </Link>
         {progressLoaded && (
           <Button
             variant={done ? 'ghost' : 'outline'}

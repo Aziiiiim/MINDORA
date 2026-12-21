@@ -24,6 +24,7 @@ import org.springframework.web.ErrorResponseException;
 import dev.mindora.catalog.CardCatalog;
 import dev.mindora.catalog.CardCatalog.ReviewableCard;
 import dev.mindora.catalog.DeckCatalog;
+import dev.mindora.catalog.DeckCatalog.DeckRef;
 import dev.mindora.catalog.PathCatalog;
 import dev.mindora.catalog.PathCatalog.ModuleOverview;
 import dev.mindora.catalog.PathCatalog.PathOverview;
@@ -92,6 +93,13 @@ class ReviewService {
 		return result;
 	}
 
+	/** A deck's cards in deck order, with their status. 404 for an unknown deck. */
+	@Transactional(readOnly = true)
+	DeckCards deck(DeckKey key) {
+		DeckRef deck = decks.getDeck(key.domainSlug(), key.deckId());
+		return new DeckCards(deck.domainName(), deck.title(), cardsOf(Set.of(key)));
+	}
+
 	/**
 	 * Draws the cards of a session, each one in a single direction. Cards of one-way decks are always
 	 * asked front first. 404 if one of the decks is unknown.
@@ -100,11 +108,7 @@ class ReviewService {
 	List<SessionCard> draw(Set<DeckKey> chosenDecks, Set<CardStatus> chosenStatuses, SessionDirection direction,
 			int count) {
 		chosenDecks.forEach(deck -> decks.getDeck(deck.domainSlug(), deck.deckId()));
-		Map<UUID, CardStatus> statuses = statuses();
-		List<CardWithStatus> candidates = cards.reviewableCards()
-			.stream()
-			.filter(card -> chosenDecks.contains(DeckKey.of(card)))
-			.map(card -> new CardWithStatus(card, statusOf(card, statuses)))
+		List<CardWithStatus> candidates = cardsOf(chosenDecks).stream()
 			.filter(card -> chosenStatuses.contains(card.status()))
 			.toList();
 		RandomGenerator random = ThreadLocalRandom.current();
@@ -125,6 +129,29 @@ class ReviewService {
 		log.save(new ReviewLogEntry(currentUser.id(), card.id(), direction, answer, now, durationMs));
 		states.save(UUID.randomUUID(), currentUser.id(), card.id(), answer.status().name(), now);
 		events.publishEvent(new CardReviewed(currentUser.id(), card.id(), now, durationMs));
+	}
+
+	/**
+	 * Sets a card aside, or brings it back among the known ones. Idempotent. It is not an answer, so
+	 * nothing is logged; bringing back a card that is not mastered leaves its status as it is.
+	 */
+	@Transactional
+	void setMastered(UUID cardId, boolean mastered) {
+		ReviewableCard card = cards.findReviewable(cardId).orElseThrow(() -> noSuchCard(cardId));
+		if (mastered == (statusOf(card, statuses()) == CardStatus.MASTERED)) {
+			return;
+		}
+		CardStatus status = mastered ? CardStatus.MASTERED : CardStatus.KNOWN;
+		states.save(UUID.randomUUID(), currentUser.id(), card.id(), status.name(), clock.instant());
+	}
+
+	private List<CardWithStatus> cardsOf(Set<DeckKey> chosenDecks) {
+		Map<UUID, CardStatus> statuses = statuses();
+		return cards.reviewableCards()
+			.stream()
+			.filter(card -> chosenDecks.contains(DeckKey.of(card)))
+			.map(card -> new CardWithStatus(card, statusOf(card, statuses)))
+			.toList();
 	}
 
 	private Map<UUID, CardStatus> statuses() {
@@ -178,6 +205,9 @@ class ReviewService {
 	 */
 	record DeckOverview(DeckKey key, String domainName, String deckTitle, boolean started,
 			Map<CardStatus, Integer> counts) {
+	}
+
+	record DeckCards(String domainName, String deckTitle, List<CardWithStatus> cards) {
 	}
 
 	record CardWithStatus(ReviewableCard card, CardStatus status) {

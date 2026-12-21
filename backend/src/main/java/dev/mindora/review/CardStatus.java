@@ -12,7 +12,7 @@ enum CardStatus {
 
 	KNOWN,
 
-	/** Never drawn again unless the learner asks for it. */
+	/** Never drawn again until the learner brings the card back. */
 	MASTERED
 
 }
