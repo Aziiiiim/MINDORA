@@ -44,4 +44,6 @@ and can be recomputed from the log, for example after a change of algorithm para
   Reviewing a card before it is due would reset its due date from that day, and an "Again" would send
   a well-established card back to relearning: practice answers go to a separate, append-only
   `practice_log` and never touch `card_state`. They remain available as data, e.g. to tune the
-  scheduler later.
+  scheduler later. A deck opens for practice, all its cards both ways, once a lesson of its module is
+  done; before that, only its cards already met in review can be practised. A card practised before
+  its first review is still introduced by the scheduler as a new card.

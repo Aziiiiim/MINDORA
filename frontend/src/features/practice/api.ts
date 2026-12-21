@@ -22,6 +22,8 @@ export function usePracticeCards(slug: string, deckId: string) {
     // The loop runs on the cards loaded at the start; reloading them would restart it.
     staleTime: Infinity,
     refetchOnWindowFocus: false,
+    // Forgotten on leaving: a lesson done or a review since then may have opened more cards.
+    gcTime: 0,
   })
 }
 

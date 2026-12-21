@@ -3,6 +3,8 @@ package dev.mindora.review;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,14 +22,20 @@ import org.springframework.web.ErrorResponseException;
 import dev.mindora.catalog.CardCatalog;
 import dev.mindora.catalog.CardCatalog.ReviewableCard;
 import dev.mindora.catalog.DeckCatalog;
+import dev.mindora.catalog.PathCatalog;
+import dev.mindora.catalog.PathCatalog.ModuleOverview;
+import dev.mindora.catalog.PathCatalog.PathOverview;
+import dev.mindora.catalog.PathCatalog.StepKind;
 import dev.mindora.identity.CurrentUser;
+import dev.mindora.progress.ProgressService;
 import dev.mindora.review.fsrs.Rating;
 
 /**
  * Free practice (issue #15): a deck's cards, answered as often as the learner wants, outside their
- * schedule. Only cards already met in review are practised, in the directions already met. Answers
- * are logged in {@code practice_log} and never touch {@code card_state}: reviewing a card early would
- * move its due date and skew its FSRS memory model.
+ * schedule. A deck opens entirely, both ways, once a lesson of its module is done; until then, only
+ * its cards already met in review are practised, in the directions already met. Answers are logged in
+ * {@code practice_log} and never touch {@code card_state}: reviewing a card early would move its due
+ * date and skew its FSRS memory model, and a card practised before its first review stays new.
  */
 @Service
 class PracticeService {
@@ -35,6 +43,10 @@ class PracticeService {
 	private final CardCatalog cards;
 
 	private final DeckCatalog decks;
+
+	private final PathCatalog paths;
+
+	private final ProgressService progress;
 
 	private final CardStateRepository states;
 
@@ -46,10 +58,13 @@ class PracticeService {
 
 	private final ApplicationEventPublisher events;
 
-	PracticeService(CardCatalog cards, DeckCatalog decks, CardStateRepository states, PracticeLogRepository log,
-			CurrentUser currentUser, Clock clock, ApplicationEventPublisher events) {
+	PracticeService(CardCatalog cards, DeckCatalog decks, PathCatalog paths, ProgressService progress,
+			CardStateRepository states, PracticeLogRepository log, CurrentUser currentUser, Clock clock,
+			ApplicationEventPublisher events) {
 		this.cards = cards;
 		this.decks = decks;
+		this.paths = paths;
+		this.progress = progress;
 		this.states = states;
 		this.log = log;
 		this.currentUser = currentUser;
@@ -60,13 +75,12 @@ class PracticeService {
 	/** The decks that have cards to practise, in review order, with how many (card, direction) pairs. */
 	@Transactional(readOnly = true)
 	List<PracticeDeck> decks() {
-		Set<Seen> seen = seen();
-		Map<String, PracticeDeck> result = new LinkedHashMap<>();
+		Practicable practicable = practicable();
+		Map<DeckKey, PracticeDeck> result = new LinkedHashMap<>();
 		for (ReviewableCard card : cards.reviewableCards()) {
-			int count = (seen.contains(new Seen(card.id(), Direction.FORWARD)) ? 1 : 0)
-					+ (seen.contains(new Seen(card.id(), Direction.REVERSE)) ? 1 : 0);
+			int count = practicable.directions(card).size();
 			if (count > 0) {
-				result.merge(card.domainSlug() + "/" + card.deckId(),
+				result.merge(new DeckKey(card.domainSlug(), card.deckId()),
 						new PracticeDeck(card.domainSlug(), card.domainName(), card.deckId(), card.deckTitle(), count),
 						(a, b) -> new PracticeDeck(a.domainSlug(), a.domainName(), a.deckId(), a.deckTitle(),
 								a.cardCount() + b.cardCount()));
@@ -79,16 +93,14 @@ class PracticeService {
 	@Transactional(readOnly = true)
 	List<PracticeCard> cards(String domainSlug, String deckId) {
 		decks.getDeck(domainSlug, deckId);
-		Set<Seen> seen = seen();
+		Practicable practicable = practicable();
 		List<PracticeCard> result = new ArrayList<>();
 		for (ReviewableCard card : cards.reviewableCards()) {
 			if (!card.domainSlug().equals(domainSlug) || !card.deckId().equals(deckId)) {
 				continue;
 			}
-			for (Direction direction : Direction.values()) {
-				if (seen.contains(new Seen(card.id(), direction))) {
-					result.add(new PracticeCard(card, direction));
-				}
+			for (Direction direction : practicable.directions(card)) {
+				result.add(new PracticeCard(card, direction));
 			}
 		}
 		return result;
@@ -105,11 +117,51 @@ class PracticeService {
 		events.publishEvent(new CardPractised(currentUser.id(), card.id(), now, durationMs));
 	}
 
+	private Practicable practicable() {
+		return new Practicable(startedDecks(), seen());
+	}
+
+	/** The decks of the modules in which at least one lesson is done. */
+	private Set<DeckKey> startedDecks() {
+		Set<DeckKey> started = new HashSet<>();
+		for (PathOverview path : paths.activePaths()) {
+			Set<String> doneLessons = Set.copyOf(progress.completedLessons(path.domainSlug()));
+			for (ModuleOverview module : path.modules()) {
+				boolean moduleStarted = module.steps()
+					.stream()
+					.anyMatch(step -> step.kind() == StepKind.LESSON && doneLessons.contains(step.id()));
+				if (moduleStarted) {
+					module.steps()
+						.stream()
+						.filter(step -> step.kind() == StepKind.DECK)
+						.forEach(step -> started.add(new DeckKey(path.domainSlug(), step.id())));
+				}
+			}
+		}
+		return started;
+	}
+
 	private Set<Seen> seen() {
 		return states.findByUserId(currentUser.id())
 			.stream()
 			.map(state -> new Seen(state.getCardId(), state.getDirection()))
 			.collect(Collectors.toSet());
+	}
+
+	/** Which cards can be practised, and in which directions. */
+	private record Practicable(Set<DeckKey> startedDecks, Set<Seen> seen) {
+
+		List<Direction> directions(ReviewableCard card) {
+			boolean started = startedDecks.contains(new DeckKey(card.domainSlug(), card.deckId()));
+			return Arrays.stream(Direction.values())
+				.filter(direction -> direction == Direction.FORWARD || card.reversible())
+				.filter(direction -> started || seen.contains(new Seen(card.id(), direction)))
+				.toList();
+		}
+
+	}
+
+	private record DeckKey(String domainSlug, String deckId) {
 	}
 
 	private record Seen(UUID cardId, Direction direction) {

@@ -28,7 +28,7 @@ export function PracticePage() {
       {cards.isSuccess &&
         (cards.data.length === 0 ? (
           <p className="max-w-prose text-muted-foreground">
-            None of this deck’s cards has been met in review yet, so there is nothing to practise.
+            There is nothing to practise yet. Finish a lesson of this deck’s module to open it.
           </p>
         ) : (
           <PracticeLoop cards={cards.data} />
