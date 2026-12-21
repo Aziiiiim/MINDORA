@@ -30,8 +30,8 @@ with a read-only token given at runtime, so that no secret ends up in the image.
    CONTENT_TOKEN=<the token from step 1>
    ```
 
-   The database is reached over Railway's private network (`*.railway.internal`): no public
-   connection is needed.
+   The application reaches the database over Railway's private network (`*.railway.internal`). Only
+   the backups use its public address (see [Backups](#backups)).
 6. **Health check.** *Settings → Deploy → Healthcheck path*: `/api/session`. A deployment that does
    not answer stays offline and the previous one keeps running.
 7. **Wait for CI.** *Settings → Source*: enable *Wait for CI*, so that a push is deployed only once
@@ -46,6 +46,48 @@ with a read-only token given at runtime, so that no secret ends up in the image.
   content is fetched again at start-up and imported.
 - **Password**: change `MINDORA_AUTH_PASSWORD`; every device has to enter the new one (ADR 0008).
 - **Logs**: the application service's *Deployments → View logs*.
+
+## Backups
+
+Every night, a GitHub Actions workflow of the private `mindora-content` repository
+(`.github/workflows/backup.yml`) dumps the database, restores the dump into a disposable PostgreSQL
+to prove that it works, and keeps it for 7 days. At worst, a day of learning is lost. The workflow
+fails if the dump cannot be restored or holds no learning history; GitHub then notifies by email,
+depending on the account's notification settings.
+
+It must stay in a private repository: anyone signed in to GitHub can download the artifacts of a
+public one.
+
+### Setup
+
+1. In Railway, on the PostgreSQL service, copy the value of `DATABASE_PUBLIC_URL` (*Variables*). If it
+   is missing or has no host, enable the TCP proxy first (*Settings → Networking*, port 5432).
+2. In `mindora-content`, *Settings → Secrets and variables → Actions → New repository secret*: name
+   `MINDORA_DATABASE_URL`, with that value. It contains the database password: never write it elsewhere.
+3. *Actions → Database backup → Run workflow*, and check that the run is green.
+
+If the database password changes, or the database moves to a newer major version of PostgreSQL,
+update the secret or the `postgres` image of the workflow.
+
+### Restoring a backup
+
+This replaces the whole database with the backup: what was learned since then is lost. Docker must be
+running.
+
+1. In `mindora-content`, open the chosen run in *Actions → Database backup*, download the
+   `mindora-database` artifact and unzip it.
+2. In Railway, stop the application service (*Deployments → Remove* on the active deployment), so that
+   nothing writes to the database in the meantime.
+3. In PowerShell 7, from the folder of `mindora.dump`, paste `DATABASE_PUBLIC_URL` when asked:
+
+   ```powershell
+   $env:DATABASE_URL = Read-Host -MaskInput "DATABASE_PUBLIC_URL"
+   docker run --rm -e DATABASE_URL -v "${PWD}:/backup" postgres:18 sh -c 'pg_restore --clean --if-exists --no-owner --single-transaction --dbname="$DATABASE_URL" /backup/mindora.dump'
+   Remove-Item Env:DATABASE_URL
+   ```
+
+   It is a single transaction: if anything fails, the database is left as it was.
+4. Deploy the application service again, and check the notes and the review session.
 
 ## Checking an image locally
 
