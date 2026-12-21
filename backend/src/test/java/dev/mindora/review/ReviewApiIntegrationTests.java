@@ -2,14 +2,9 @@ package dev.mindora.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.UnsupportedEncodingException;
-import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
-import org.junit.jupiter.api.AfterEach;
+import org.assertj.core.api.ObjectArrayAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,17 +14,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-import com.jayway.jsonpath.JsonPath;
-
 import dev.mindora.IntegrationTest;
-import dev.mindora.TestClock;
 import dev.mindora.catalog.CatalogTestData;
 
-/** Review sessions on the example deck: three cards (hola, buenos días, gracias), reviewed both ways. */
+/** Review on demand, on the example deck: three cards (hola, buenos días, gracias), both ways. */
 @IntegrationTest
 class ReviewApiIntegrationTests {
 
-	private static final Instant MONDAY_9AM = Instant.parse("2026-03-02T09:00:00Z");
+	private static final String ALL_BUT_MASTERED = "&status=NEW,NOT_KNOWN,HARD,KNOWN";
+
+	private static final String GREETINGS = "/api/review/session?deck=spanish-example/greetings-cards";
 
 	@Autowired
 	private MockMvcTester mvc;
@@ -40,169 +34,149 @@ class ReviewApiIntegrationTests {
 	@Autowired
 	private ApplicationContext context;
 
-	@Autowired
-	private TestClock clock;
-
 	@BeforeEach
-	void resetContentAndTime() {
+	void resetContent() {
 		CatalogTestData.resetToExampleContent(jdbc, context);
-		clock.set(MONDAY_9AM);
-	}
-
-	@AfterEach
-	void resetClock() {
-		clock.reset();
 	}
 
 	@Test
-	void startsWithTheFirstNewCardAndWhatEachAnswerWouldDo() {
-		var json = assertThat(mvc.get().uri("/api/review/session")).hasStatusOk().bodyJson();
+	void drawsTheCardsOfTheChosenDecks() {
+		var json = assertThat(mvc.get().uri(GREETINGS + ALL_BUT_MASTERED + "&direction=FORWARD")).hasStatusOk()
+			.bodyJson();
 
-		json.extractingPath("$.card.prompt").isEqualTo("Hola.");
-		json.extractingPath("$.card.answer").isEqualTo("Hello.");
-		json.extractingPath("$.card.direction").isEqualTo("FORWARD");
-		json.extractingPath("$.card.isNew").isEqualTo(true);
-		json.extractingPath("$.card.deckTitle").isEqualTo("Greetings");
-		json.extractingPath("$.card.intervals.again").isEqualTo(60);
-		json.extractingPath("$.card.intervals.hard").isEqualTo(330);
-		json.extractingPath("$.card.intervals.good").isEqualTo(600);
-		json.extractingPath("$.card.intervals.easy").asNumber().satisfies(
-				seconds -> assertThat(seconds.longValue()).isGreaterThanOrEqualTo(Duration.ofDays(1).toSeconds()));
-		json.extractingPath("$.newCount").isEqualTo(3);
-		json.extractingPath("$.dueCount").isEqualTo(0);
-		json.extractingPath("$.nextDueAt").isNull();
+		json.extractingPath("$[*].prompt")
+			.asArray()
+			.containsExactlyInAnyOrder("Hola.", "Buenos días.", "Gracias.");
+		json.extractingPath("$[0].status").isEqualTo("NEW");
+		json.extractingPath("$[0].deckTitle").isEqualTo("Greetings");
 	}
 
 	@Test
-	void recordsEachAnswerAndMovesOnToTheNextCard() {
-		String hola = currentCardId();
-
-		var json = assertThat(answer(hola, "FORWARD", "GOOD", 4200)).hasStatusOk().bodyJson();
-
-		json.extractingPath("$.card.prompt").isEqualTo("Buenos días.");
-		json.extractingPath("$.card.note").isEqualTo("Used until around noon.");
-		json.extractingPath("$.newCount").isEqualTo(2);
-		assertThat(jdbc.queryForMap("select rating, duration_ms, reviewed_at from review_log")).containsEntry("rating",
-				"GOOD")
-			.containsEntry("duration_ms", 4200);
-		assertThat(jdbc.queryForMap("select phase, step from card_state")).containsEntry("phase", "LEARNING")
-			.containsEntry("step", 1);
+	void drawsNoMoreCardsThanAsked() {
+		assertThat(mvc.get().uri(GREETINGS + ALL_BUT_MASTERED + "&direction=BOTH&count=2")).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$")
+			.asArray()
+			.hasSize(2);
 	}
 
 	@Test
-	void bringsLearningCardsBackWithinTheSessionThenEnds() {
-		answerCurrent("GOOD"); // hola, back in 10 minutes
-		answerCurrent("GOOD"); // buenos días
-		answerCurrent("GOOD"); // gracias
+	void showsTheOtherSideFirstInTheReverseDirection() {
+		answer("hola", "REVERSE", "HARD");
 
-		// No due or new card left: the learning card due in 10 minutes is shown rather than making you wait.
-		var json = assertThat(mvc.get().uri("/api/review/session")).bodyJson();
-		json.extractingPath("$.card.prompt").isEqualTo("Hola.");
-		json.extractingPath("$.newCount").isEqualTo(0);
-
-		answerCurrent("GOOD");
-		answerCurrent("GOOD");
-		answerCurrent("GOOD");
-
-		var end = assertThat(mvc.get().uri("/api/review/session")).bodyJson();
-		end.extractingPath("$.card").isNull();
-		end.extractingPath("$.nextDueAt").isNotNull();
+		var json = assertThat(mvc.get().uri(GREETINGS + "&status=HARD&direction=REVERSE")).bodyJson();
+		json.extractingPath("$[*].prompt").asArray().containsExactly("Hello.");
+		json.extractingPath("$[0].answer").isEqualTo("Hola.");
 	}
 
 	@Test
-	void introducesTheReverseDirectionOnALaterDay() {
-		answerCurrent("EASY");
-		answerCurrent("EASY");
-		answerCurrent("EASY");
-		assertThat(mvc.get().uri("/api/review/session")).bodyJson().extractingPath("$.card").isNull();
+	void asksOneWayDecksFrontFirstWhateverTheDirection() {
+		jdbc.update("update deck set directions = 'FORWARD'");
 
-		clock.set(MONDAY_9AM.plus(Duration.ofDays(1)));
-
-		var json = assertThat(mvc.get().uri("/api/review/session")).bodyJson();
-		json.extractingPath("$.card.direction").isEqualTo("REVERSE");
-		json.extractingPath("$.card.prompt").isEqualTo("Hello.");
-		json.extractingPath("$.card.answer").isEqualTo("Hola.");
-		json.extractingPath("$.newCount").isEqualTo(3);
+		assertThat(mvc.get().uri(GREETINGS + ALL_BUT_MASTERED + "&direction=REVERSE")).bodyJson()
+			.extractingPath("$[*].direction")
+			.asArray()
+			.containsOnly("FORWARD");
+		assertThat(answer("hola", "REVERSE", "KNOWN")).hasStatus(HttpStatus.NOT_FOUND);
 	}
 
 	@Test
-	void reviewCardsAreDueFromTheStartOfTheirDay() {
-		answerCurrent("EASY");
-		Instant due = jdbc.queryForObject("select due_at from card_state", Timestamp.class).toInstant();
-		jdbc.update("update card set archived_at = now() where external_id <> 'hola'");
+	void theLastAnswerDecidesTheStatusAndEveryAnswerIsKept() {
+		assertThat(answer("hola", "FORWARD", "NOT_KNOWN")).hasStatus(HttpStatus.NO_CONTENT);
+		assertPrompts("NOT_KNOWN").containsExactly("Hola.");
 
-		clock.set(due.minus(Duration.ofDays(1)));
-		assertThat(mvc.get().uri("/api/review/session")).bodyJson().extractingPath("$.dueCount").isEqualTo(0);
+		answer("hola", "REVERSE", "KNOWN");
 
-		clock.set(due.truncatedTo(ChronoUnit.DAYS).plusSeconds(60)); // 00:01 on the due day
-		var json = assertThat(mvc.get().uri("/api/review/session")).bodyJson();
-		json.extractingPath("$.dueCount").isEqualTo(1);
-		json.extractingPath("$.card.prompt").isEqualTo("Hola.");
-		json.extractingPath("$.card.isNew").isEqualTo(false);
+		assertPrompts("NOT_KNOWN").isEmpty();
+		assertPrompts("KNOWN").containsExactly("Hola.");
+		assertThat(jdbc.queryForList("select rating from review_log order by reviewed_at", String.class))
+			.containsExactlyInAnyOrder("NOT_KNOWN", "KNOWN");
+	}
+
+	@Test
+	void leavesOutMasteredCards() {
+		answer("hola", "FORWARD", "MASTERED");
+
+		assertPrompts("NEW,NOT_KNOWN,HARD,KNOWN").containsExactlyInAnyOrder("Buenos días.", "Gracias.");
+	}
+
+	@Test
+	void countsTheCardsOfEachDeckByStatus() {
+		answer("hola", "FORWARD", "MASTERED");
+		answer("gracias", "FORWARD", "HARD");
+
+		var json = assertThat(mvc.get().uri("/api/review/decks")).hasStatusOk().bodyJson();
+		json.extractingPath("$[0].deckId").isEqualTo("greetings-cards");
+		json.extractingPath("$[0].counts.unseen").isEqualTo(1);
+		json.extractingPath("$[0].counts.hard").isEqualTo(1);
+		json.extractingPath("$[0].counts.mastered").isEqualTo(1);
+		json.extractingPath("$[0].counts.known").isEqualTo(0);
+	}
+
+	@Test
+	void aDeckIsStartedOnceALessonOfItsModuleIsDone() {
+		assertThat(mvc.get().uri("/api/review/decks")).bodyJson().extractingPath("$[0].started").isEqualTo(false);
+
+		mvc.put().uri("/api/domains/spanish-example/lessons/greetings/completion").exchange();
+
+		assertThat(mvc.get().uri("/api/review/decks")).bodyJson().extractingPath("$[0].started").isEqualTo(true);
+	}
+
+	@Test
+	void aDeckIsStartedOnceOneOfItsCardsIsAnswered() {
+		answer("hola", "FORWARD", "NOT_KNOWN");
+
+		assertThat(mvc.get().uri("/api/review/decks")).bodyJson().extractingPath("$[0].started").isEqualTo(true);
 	}
 
 	@Test
 	void hidesCardsRemovedFromTheContentButKeepsTheirHistory() {
-		String hola = currentCardId();
-		answer(hola, "FORWARD", "AGAIN", null);
-
+		answer("hola", "FORWARD", "NOT_KNOWN");
 		jdbc.update("update card set archived_at = now() where external_id = 'hola'");
-		clock.advance(Duration.ofMinutes(5));
 
-		var json = assertThat(mvc.get().uri("/api/review/session")).bodyJson();
-		json.extractingPath("$.card.prompt").isEqualTo("Buenos días.");
-		json.extractingPath("$.dueCount").isEqualTo(0);
+		assertPrompts("NOT_KNOWN").isEmpty();
+		assertThat(answer("hola", "FORWARD", "KNOWN")).hasStatus(HttpStatus.NOT_FOUND);
 		assertThat(jdbc.queryForObject("select count(*) from card_state", Integer.class)).isEqualTo(1);
-		assertThat(answer(hola, "FORWARD", "GOOD", null)).hasStatus(HttpStatus.NOT_FOUND);
 	}
 
 	@Test
-	void rejectsAReverseReviewOfAOneWayDeck() {
-		String hola = currentCardId();
-		jdbc.update("update deck set directions = 'FORWARD'");
-
-		assertThat(answer(hola, "REVERSE", "GOOD", null)).hasStatus(HttpStatus.NOT_FOUND);
+	void rejectsUnknownDecksAndInvalidSessions() {
+		String rest = ALL_BUT_MASTERED + "&direction=FORWARD";
+		assertThat(mvc.get().uri("/api/review/session?deck=spanish-example/nope" + rest))
+			.hasStatus(HttpStatus.NOT_FOUND);
+		assertThat(mvc.get().uri("/api/review/session?deck=nope" + rest)).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(mvc.get().uri(GREETINGS + rest + "&count=0")).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(mvc.get().uri(GREETINGS + "&status=NOPE&direction=FORWARD")).hasStatus(HttpStatus.BAD_REQUEST);
 	}
 
 	@Test
 	void rejectsIncompleteAnswers() {
-		assertThat(mvc.post()
-			.uri("/api/review/answers")
-			.contentType("application/json")
-			.content("{\"cardId\":\"%s\",\"direction\":\"FORWARD\"}".formatted(currentCardId())))
+		assertThat(post("{\"cardId\":\"%s\",\"direction\":\"FORWARD\"}".formatted(cardId("hola"))))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		assertThat(answer(currentCardId(), "FORWARD", "GOOD", -1)).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(post("{\"cardId\":\"%s\",\"direction\":\"FORWARD\",\"answer\":\"KNOWN\",\"durationMs\":-1}"
+			.formatted(cardId("hola"))))
+			.hasStatus(HttpStatus.BAD_REQUEST);
 		assertThat(jdbc.queryForObject("select count(*) from review_log", Integer.class)).isZero();
 	}
 
-	private String currentCardId() {
-		return JsonPath.read(sessionJson(), "$.card.cardId");
+	private ObjectArrayAssert<Object> assertPrompts(String statuses) {
+		return assertThat(mvc.get().uri(GREETINGS + "&direction=FORWARD&status=" + statuses)).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$[*].prompt")
+			.asArray();
 	}
 
-	private void answerCurrent(String rating) {
-		String session = sessionJson();
-		assertThat(answer(JsonPath.read(session, "$.card.cardId"), JsonPath.read(session, "$.card.direction"), rating,
-				null))
-			.hasStatusOk();
+	private MvcTestResult answer(String card, String direction, String answer) {
+		return post("{\"cardId\":\"%s\",\"direction\":\"%s\",\"answer\":\"%s\"}".formatted(cardId(card), direction,
+				answer));
 	}
 
-	private String sessionJson() {
-		MvcTestResult result = mvc.get().uri("/api/review/session").exchange();
-		try {
-			return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-		}
-		catch (UnsupportedEncodingException ex) {
-			throw new IllegalStateException(ex);
-		}
+	private MvcTestResult post(String body) {
+		return mvc.post().uri("/api/review/answers").contentType("application/json").content(body).exchange();
 	}
 
-	private MvcTestResult answer(String cardId, String direction, String rating, Integer durationMs) {
-		return mvc.post()
-			.uri("/api/review/answers")
-			.contentType("application/json")
-			.content("{\"cardId\":\"%s\",\"direction\":\"%s\",\"rating\":\"%s\",\"durationMs\":%s}".formatted(cardId,
-					direction, rating, durationMs))
-			.exchange();
+	private UUID cardId(String externalId) {
+		return jdbc.queryForObject("select id from card where external_id = ?", UUID.class, externalId);
 	}
 
 }

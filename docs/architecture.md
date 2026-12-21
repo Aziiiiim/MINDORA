@@ -58,7 +58,7 @@ repository's Git history keeps every previous version of the path.
 
 ## Data model
 
-Implemented so far: the catalog, `app_user`, `lesson_progress`, `deck_progress`, `card_state`, `review_log`, `practice_log`, `activity_event` and `note`. The rest is the target for the next phases.
+Implemented so far: the catalog, `app_user`, `lesson_progress`, `deck_progress`, `card_state`, `review_log`, `activity_event` and `note`. The rest is the target for the next phases.
 
 ```
 ── Identity ──
@@ -82,9 +82,8 @@ assessment          (id, user_id, domain_id, taken_at, background, goals, target
 ── Learner state and history ──
 lesson_progress     (user_id, lesson_id, completed_at)
 deck_progress       (user_id, deck_id, completed_at)      -- marked by the learner; cards stay in review
-card_state          (user_id, card_id, direction, phase, step, stability, difficulty, due_at, last_reviewed_at, introduced_at)
+card_state          (user_id, card_id, status, updated_at)  -- status: the last answer (ADR 0009); no row while a card is new
 review_log          (id, user_id, card_id, direction, rating, reviewed_at, duration_ms)  -- append-only
-practice_log        (id, user_id, card_id, direction, rating, practised_at, duration_ms) -- append-only, off schedule
 activity_event      (id, user_id, type, ref_id, occurred_at, duration_ms)       -- append-only; type says what ref_id is
 note                (id, user_id, domain_id, lesson_id, body, created_at, updated_at)  -- lesson_id optional
 goal                (id, user_id, domain_id, title, target, due_date, status)
@@ -95,7 +94,7 @@ Modeling rules:
 - **Relational first.** Anything that is queried, filtered or referenced is a column or a table.
   Concrete tables (`lesson`, `deck`) are preferred to a generic content table until a real need appears.
 - **Append-only history.** `review_log` and `activity_event` are never updated. Derived state
-  (`card_state`, dashboards) can be recomputed from them.
+  (`card_state`, dashboards) comes from them.
 - **Sync-ready identifiers.** Primary keys are UUIDs that a client could generate, timestamps are
   stored in UTC. This keeps future offline review and synchronization possible without migration.
 
@@ -111,7 +110,7 @@ with a React single-page application ([ADR 0002](adr/0002-technology-stack.md)).
 | `catalog` | Domains, learning paths, lessons, decks and cards; content import |
 | `identity` | The current user (`CurrentUser`, a single seeded user) and the password that opens the app (ADR 0008) |
 | `progress` | Lessons and decks marked as done; reads the catalog, which never depends on it |
-| `review` | Spaced repetition scheduling (FSRS), review sessions, review log; free practice, which never schedules |
+| `review` | Review on demand ([ADR 0009](adr/0009-review-on-demand.md)): drawing the cards of a session, their status, the log of answers |
 | `notes` | Personal notes linked to domains and content items |
 | `activity` | Learning history, recorded from the other modules' events; streaks and statistics later |
 | `dashboard` | Read-only composition of the other modules: the "Today" screen, in one request |
@@ -156,7 +155,7 @@ Issues, with one milestone per increment: see [Planning and backlog](#planning-a
 | 1. MVP | The increments below, in this order | Two weeks of real daily use, from the iPhone |
 | 2. Knowledge | Skills, assessments, quizzes and exercises, measured mastery, weakness signals | The dashboard shows actual weaknesses |
 | 3. Second domain | A second domain and its first specialized tool | Added without touching the core (verified by module tests) |
-| 4. Mobility extras | Offline review with synchronization, review reminders | Reviews work without network and sync back |
+| 4. Mobility extras | Offline review with synchronization | Reviews work without network and sync back |
 | 5. AI assistance (optional) | Card generation from lessons, reviewed before activation | — |
 
 Deployment comes last in the MVP, once the application works end to end and the first domain has a
@@ -168,8 +167,8 @@ inbox (see below).
 |---|---|---|
 | 1.1 Content import | Domains, paths, lessons and decks imported from the content repository; read-only domain pages | Done |
 | 1.2 Lessons | Lesson reader, marking a lesson as done, `app_user` and lesson progress | Done |
-| 1.3 Review | FSRS scheduler, review sessions, review log | Done |
-| 1.4 Today | Daily screen (cards due, next step of each path) and activity log; decks marked as done by the learner | Done |
+| 1.3 Review | Review sessions and review log; scheduled with FSRS at first, on demand since ADR 0009 | Done |
+| 1.4 Today | Daily screen (state of the cards, next step of each path) and activity log; decks marked as done by the learner | Done |
 | 1.5 Notes | Notes linked to domains and lessons | Done |
 | 1.6 Quick capture | Add a card to any domain's inbox deck in a few seconds; captured cards are personal data, reviewable at once. From the laptop first, from the phone once deployed | Done |
 | 1.7 Study plan | The first domain's learning path written in full in the content repository (content only, no code); modules can be written earlier, as the learner progresses | |

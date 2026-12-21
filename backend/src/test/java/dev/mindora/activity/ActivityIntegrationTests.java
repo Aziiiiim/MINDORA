@@ -2,8 +2,6 @@ package dev.mindora.activity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.UnsupportedEncodingException;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 
@@ -15,8 +13,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-
-import com.jayway.jsonpath.JsonPath;
 
 import dev.mindora.IntegrationTest;
 import dev.mindora.TestClock;
@@ -57,14 +53,14 @@ class ActivityIntegrationTests {
 
 	@Test
 	void startsEmpty() {
-		assertThat(activity.today()).isEqualTo(new DayActivity(0, 0, Duration.ZERO, 0, 0));
+		assertThat(activity.today()).isEqualTo(new DayActivity(0, Duration.ZERO, 0, 0));
 	}
 
 	@Test
 	void recordsEveryReviewWithItsDuration() {
-		answerCurrentCard(4000);
-		answerCurrentCard(null);
-		answerCurrentCard(2500);
+		answerCard(4000);
+		answerCard(null);
+		answerCard(2500);
 
 		DayActivity today = activity.today();
 		assertThat(today.reviews()).isEqualTo(3);
@@ -100,12 +96,12 @@ class ActivityIntegrationTests {
 	void countsOnlyTheCurrentDayInTheUsersTimeZone() {
 		// The test user's time zone is UTC.
 		clock.set(Instant.parse("2026-03-01T23:59:00Z"));
-		answerCurrentCard(1000);
+		answerCard(1000);
 
 		clock.set(Instant.parse("2026-03-02T00:01:00Z"));
 		assertThat(activity.today().reviews()).isZero();
 
-		answerCurrentCard(1000);
+		answerCard(1000);
 		assertThat(activity.today().reviews()).isEqualTo(1);
 	}
 
@@ -114,31 +110,20 @@ class ActivityIntegrationTests {
 		assertThat(mvc.post()
 			.uri("/api/review/answers")
 			.contentType("application/json")
-			.content("{\"cardId\":\"00000000-0000-0000-0000-000000000000\",\"direction\":\"FORWARD\",\"rating\":\"GOOD\"}"))
+			.content("{\"cardId\":\"00000000-0000-0000-0000-000000000000\",\"direction\":\"FORWARD\",\"answer\":\"KNOWN\"}"))
 			.hasStatus(HttpStatus.NOT_FOUND);
 
 		assertThat(activity.today().reviews()).isZero();
 	}
 
-	private void answerCurrentCard(Integer durationMs) {
-		String session = json(mvc.get().uri("/api/review/session").exchange().getResponse());
-		String cardId = JsonPath.read(session, "$.card.cardId");
-		String direction = JsonPath.read(session, "$.card.direction");
+	private void answerCard(Integer durationMs) {
+		String cardId = jdbc.queryForObject("select id::text from card where external_id = 'hola'", String.class);
 		assertThat(mvc.post()
 			.uri("/api/review/answers")
 			.contentType("application/json")
-			.content("{\"cardId\":\"%s\",\"direction\":\"%s\",\"rating\":\"AGAIN\",\"durationMs\":%s}".formatted(cardId,
-					direction, durationMs)))
-			.hasStatusOk();
-	}
-
-	private static String json(org.springframework.mock.web.MockHttpServletResponse response) {
-		try {
-			return response.getContentAsString(StandardCharsets.UTF_8);
-		}
-		catch (UnsupportedEncodingException ex) {
-			throw new IllegalStateException(ex);
-		}
+			.content("{\"cardId\":\"%s\",\"direction\":\"FORWARD\",\"answer\":\"NOT_KNOWN\",\"durationMs\":%s}"
+				.formatted(cardId, durationMs)))
+			.hasStatus(HttpStatus.NO_CONTENT);
 	}
 
 }

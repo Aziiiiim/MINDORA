@@ -3,7 +3,6 @@ import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryError } from '@/components/QueryError'
 import { spineColor } from '@/features/domains/domainColor'
-import { formatNextDue } from '@/features/review/format'
 import { useToday, type DayActivity, type PathStanding, type Today } from './api'
 
 export function TodayPage() {
@@ -55,36 +54,37 @@ function TodayOverview({ today }: { today: Today }) {
 }
 
 function ReviewSummary({ review }: { review: Today['review'] }) {
-  const waiting = review.dueCount + review.newCount
+  const counts = [
+    { label: 'not known', value: review.notKnown },
+    { label: 'hard', value: review.hard },
+    { label: 'known', value: review.known },
+    { label: 'new', value: review.unseen },
+    { label: 'mastered', value: review.mastered },
+  ].filter(({ value }) => value > 0)
 
   return (
     <section aria-labelledby="review" className="grid gap-4 rounded-2xl border bg-card p-6">
-      <h2 id="review" className="sr-only">
-        Review
+      <h2 id="review" className="text-xl font-semibold">
+        Your cards
       </h2>
-      <p className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
-        <span>
-          <strong className="font-heading text-3xl font-semibold text-foreground tabular-nums">{review.dueCount}</strong>{' '}
-          to review
-        </span>
-        <span>
-          <strong className="font-heading text-3xl font-semibold text-primary tabular-nums">{review.newCount}</strong>{' '}
-          new
-        </span>
-      </p>
-      {review.hasCardNow ? (
-        <Link
-          to="/review"
-          className="inline-flex h-12 items-center justify-center gap-2 justify-self-start rounded-md bg-primary px-6 text-base font-semibold text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {waiting > 0 ? 'Start review' : 'Continue review'} <ArrowRight aria-hidden className="size-4" />
-        </Link>
+      {counts.length === 0 ? (
+        <p className="text-muted-foreground">No deck started yet. Finishing a lesson starts the deck of its module.</p>
       ) : (
-        <p>
-          All caught up.
-          {review.nextDueAt && <> Next card {formatNextDue(review.nextDueAt)}.</>}
-        </p>
+        <ul className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
+          {counts.map(({ label, value }) => (
+            <li key={label}>
+              <strong className="font-heading text-3xl font-semibold text-foreground tabular-nums">{value}</strong>{' '}
+              {label}
+            </li>
+          ))}
+        </ul>
       )}
+      <Link
+        to="/review"
+        className="inline-flex h-12 items-center justify-center gap-2 justify-self-start rounded-md bg-primary px-6 text-base font-semibold text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        Start a session <ArrowRight aria-hidden className="size-4" />
+      </Link>
     </section>
   )
 }
@@ -138,7 +138,7 @@ function PathCard({ path }: { path: PathStanding }) {
           <span className="grid flex-1 gap-0.5">
             <span className="font-semibold">{next.title}</span>
             <span className="text-sm text-muted-foreground">
-              {next.type === 'LESSON' ? 'Lesson' : 'Deck: review it, then mark it as done'} · {next.moduleTitle}
+              {next.type === 'LESSON' ? 'Lesson' : 'Deck: learn it, then mark it as done'} · {next.moduleTitle}
             </span>
           </span>
           <ArrowRight
@@ -158,7 +158,7 @@ function PathCard({ path }: { path: PathStanding }) {
 function ActivitySummary({ activity }: { activity: DayActivity }) {
   const minutes = Math.round(activity.reviewSeconds / 60)
   const completed = activity.lessonsCompleted + activity.decksCompleted
-  const nothingYet = activity.reviews === 0 && activity.practised === 0 && completed === 0
+  const nothingYet = activity.reviews === 0 && completed === 0
 
   return (
     <section aria-labelledby="done-today" className="grid gap-2">
@@ -173,12 +173,6 @@ function ActivitySummary({ activity }: { activity: DayActivity }) {
             <li>
               <strong className="text-foreground tabular-nums">{activity.reviews}</strong>{' '}
               {activity.reviews === 1 ? 'card reviewed' : 'cards reviewed'}
-            </li>
-          )}
-          {activity.practised > 0 && (
-            <li>
-              <strong className="text-foreground tabular-nums">{activity.practised}</strong>{' '}
-              {activity.practised === 1 ? 'card practised' : 'cards practised'}
             </li>
           )}
           {activity.lessonsCompleted > 0 && (

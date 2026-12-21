@@ -4,10 +4,9 @@ import { DomainPage } from '@/features/domains/DomainPage'
 import { DomainsPage } from '@/features/domains/DomainsPage'
 import { LessonPage } from '@/features/domains/LessonPage'
 import { NotesPage } from '@/features/notes/NotesPage'
-import { PracticeDecksPage } from '@/features/practice/PracticeDecksPage'
-import { PracticePage } from '@/features/practice/PracticePage'
 import { PlannedPage } from '@/features/placeholders/PlannedPage'
 import { ReviewPage } from '@/features/review/ReviewPage'
+import { SessionPage } from '@/features/review/SessionPage'
 import { TodayPage } from '@/features/today/TodayPage'
 import { AppShell } from './AppShell'
 
@@ -17,8 +16,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <TodayPage /> },
       { path: 'review', element: <ReviewPage /> },
-      { path: 'review/practice', element: <PracticeDecksPage /> },
-      { path: 'review/practice/session', element: <PracticePage /> },
+      { path: 'review/session', element: <SessionPage /> },
       { path: 'domains', element: <DomainsPage /> },
       { path: 'domains/:slug', element: <DomainPage /> },
       { path: 'domains/:slug/lessons/:lessonId', element: <LessonPage /> },

@@ -124,10 +124,11 @@ class DeckProgressApiIntegrationTests {
 	void keepsTheDeckInReviewOnceDone() {
 		assertThat(mvc.put().uri(GREETINGS_CARDS)).hasStatus(HttpStatus.NO_CONTENT);
 
-		assertThat(mvc.get().uri("/api/review/session")).hasStatusOk()
+		assertThat(mvc.get().uri("/api/review/decks")).hasStatusOk()
 			.bodyJson()
-			.extractingPath("$.card")
-			.isNotNull();
+			.extractingPath("$[*].deckId")
+			.asArray()
+			.containsExactly("greetings-cards");
 	}
 
 }

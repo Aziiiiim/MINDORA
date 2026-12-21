@@ -100,22 +100,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/practice/answers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["answer_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/notes": {
         parameters: {
             query?: never;
@@ -180,7 +164,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/practice/decks": {
+    "/api/review/decks": {
         parameters: {
             query?: never;
             header?: never;
@@ -188,22 +172,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["decks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/practice/cards": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["cards"];
         put?: never;
         post?: never;
         delete?: never;
@@ -321,49 +289,7 @@ export interface components {
             /** @enum {string} */
             direction: "FORWARD" | "REVERSE";
             /** @enum {string} */
-            rating: "AGAIN" | "HARD" | "GOOD" | "EASY";
-            /** Format: int32 */
-            durationMs?: number | null;
-        };
-        ReviewCardResponse: {
-            /** Format: uuid */
-            cardId: string;
-            /** @enum {string} */
-            direction: "FORWARD" | "REVERSE";
-            prompt: string;
-            answer: string;
-            note: string | null;
-            isNew: boolean;
-            domainName: string;
-            deckTitle: string;
-            intervals: components["schemas"]["ReviewIntervalsResponse"];
-        };
-        ReviewIntervalsResponse: {
-            /** Format: int64 */
-            again: number;
-            /** Format: int64 */
-            hard: number;
-            /** Format: int64 */
-            good: number;
-            /** Format: int64 */
-            easy: number;
-        };
-        ReviewSessionResponse: {
-            card: components["schemas"]["ReviewCardResponse"] | null;
-            /** Format: int32 */
-            dueCount: number;
-            /** Format: int32 */
-            newCount: number;
-            /** Format: date-time */
-            nextDueAt: string | null;
-        };
-        PracticeAnswerRequest: {
-            /** Format: uuid */
-            cardId: string;
-            /** @enum {string} */
-            direction: "FORWARD" | "REVERSE";
-            /** @enum {string} */
-            rating: "AGAIN" | "HARD" | "GOOD" | "EASY";
+            answer: "NOT_KNOWN" | "HARD" | "KNOWN" | "MASTERED";
             /** Format: int32 */
             durationMs?: number | null;
         };
@@ -381,8 +307,6 @@ export interface components {
         ActivityResponse: {
             /** Format: int32 */
             reviews: number;
-            /** Format: int32 */
-            practised: number;
             /** Format: int64 */
             reviewSeconds: number;
             /** Format: int32 */
@@ -410,12 +334,15 @@ export interface components {
         };
         ReviewResponse: {
             /** Format: int32 */
-            dueCount: number;
+            unseen: number;
             /** Format: int32 */
-            newCount: number;
-            hasCardNow: boolean;
-            /** Format: date-time */
-            nextDueAt: string | null;
+            notKnown: number;
+            /** Format: int32 */
+            hard: number;
+            /** Format: int32 */
+            known: number;
+            /** Format: int32 */
+            mastered: number;
         };
         TodayResponse: {
             review: components["schemas"]["ReviewResponse"];
@@ -425,15 +352,7 @@ export interface components {
         SessionResponse: {
             authenticated: boolean;
         };
-        PracticeDeckResponse: {
-            domainSlug: string;
-            domainName: string;
-            deckId: string;
-            deckTitle: string;
-            /** Format: int32 */
-            cardCount: number;
-        };
-        PracticeCardResponse: {
+        SessionCardResponse: {
             /** Format: uuid */
             cardId: string;
             /** @enum {string} */
@@ -441,8 +360,30 @@ export interface components {
             prompt: string;
             answer: string;
             note: string | null;
+            /** @enum {string} */
+            status: "NEW" | "NOT_KNOWN" | "HARD" | "KNOWN" | "MASTERED";
             domainName: string;
             deckTitle: string;
+        };
+        CountsResponse: {
+            /** Format: int32 */
+            unseen: number;
+            /** Format: int32 */
+            notKnown: number;
+            /** Format: int32 */
+            hard: number;
+            /** Format: int32 */
+            known: number;
+            /** Format: int32 */
+            mastered: number;
+        };
+        ReviewDeckResponse: {
+            domainSlug: string;
+            domainName: string;
+            deckId: string;
+            deckTitle: string;
+            started: boolean;
+            counts: components["schemas"]["CountsResponse"];
         };
         LearningDomainResponse: {
             slug: string;
@@ -725,30 +666,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReviewSessionResponse"];
-                };
-            };
-        };
-    };
-    answer_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PracticeAnswerRequest"];
-            };
-        };
-        responses: {
             /** @description No Content */
             204: {
                 headers: {
@@ -871,7 +788,12 @@ export interface operations {
     };
     session: {
         parameters: {
-            query?: never;
+            query: {
+                deck: string[];
+                status: ("NEW" | "NOT_KNOWN" | "HARD" | "KNOWN" | "MASTERED")[];
+                direction: "FORWARD" | "REVERSE" | "BOTH";
+                count?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -884,7 +806,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReviewSessionResponse"];
+                    "application/json": components["schemas"]["SessionCardResponse"][];
                 };
             };
         };
@@ -904,29 +826,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PracticeDeckResponse"][];
-                };
-            };
-        };
-    };
-    cards: {
-        parameters: {
-            query: {
-                deck: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PracticeCardResponse"][];
+                    "application/json": components["schemas"]["ReviewDeckResponse"][];
                 };
             };
         };

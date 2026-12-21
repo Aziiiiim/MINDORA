@@ -27,6 +27,8 @@ class CaptureApiIntegrationTests {
 
 	private static final Instant MONDAY_9AM = Instant.parse("2026-03-02T09:00:00Z");
 
+	private static final String INBOX_SESSION = "/api/review/session?deck=spanish-example/inbox&status=NEW&direction=FORWARD";
+
 	@Autowired
 	private MockMvcTester mvc;
 
@@ -78,12 +80,13 @@ class CaptureApiIntegrationTests {
 	}
 
 	@Test
-	void comesBeforeTheNewCardsOfThePaths() {
+	void isReviewableAtOnceInItsInbox() {
 		capture("spanish-example", "Adiós.", "Goodbye.", null);
 
-		var session = assertThat(mvc.get().uri("/api/review/session")).bodyJson();
-		session.extractingPath("$.card.prompt").isEqualTo("Adiós.");
-		session.extractingPath("$.newCount").isEqualTo(4);
+		assertThat(mvc.get().uri(INBOX_SESSION)).hasStatusOk().bodyJson()
+			.extractingPath("$[*].prompt")
+			.asArray()
+			.containsExactly("Adiós.");
 	}
 
 	@Test
@@ -101,7 +104,7 @@ class CaptureApiIntegrationTests {
 	@Test
 	void fixesATypoAndKeepsTheReviewHistory() {
 		String id = id(capture("spanish-example", "Adios.", "Goodbye.", null));
-		answerCurrent("GOOD");
+		answer(id);
 
 		assertThat(mvc.put()
 			.uri("/api/captures/" + id)
@@ -123,9 +126,7 @@ class CaptureApiIntegrationTests {
 		assertThat(mvc.delete().uri("/api/captures/" + id)).as("idempotent").hasStatus(HttpStatus.NO_CONTENT);
 
 		assertThat(mvc.get().uri("/api/captures")).bodyJson().extractingPath("$").asArray().isEmpty();
-		assertThat(mvc.get().uri("/api/review/session")).bodyJson()
-			.extractingPath("$.card.prompt")
-			.isEqualTo("Hola.");
+		assertThat(mvc.get().uri(INBOX_SESSION)).bodyJson().extractingPath("$").asArray().isEmpty();
 	}
 
 	@Test
@@ -159,15 +160,12 @@ class CaptureApiIntegrationTests {
 			.exchange();
 	}
 
-	private void answerCurrent(String rating) {
-		String session = body(mvc.get().uri("/api/review/session").exchange());
+	private void answer(String cardId) {
 		assertThat(mvc.post()
 			.uri("/api/review/answers")
 			.contentType("application/json")
-			.content("{\"cardId\":\"%s\",\"direction\":\"%s\",\"rating\":\"%s\"}".formatted(
-					(String) JsonPath.read(session, "$.card.cardId"), (String) JsonPath.read(session, "$.card.direction"),
-					rating)))
-			.hasStatusOk();
+			.content("{\"cardId\":\"%s\",\"direction\":\"FORWARD\",\"answer\":\"KNOWN\"}".formatted(cardId)))
+			.hasStatus(HttpStatus.NO_CONTENT);
 	}
 
 	private static String id(MvcTestResult result) {

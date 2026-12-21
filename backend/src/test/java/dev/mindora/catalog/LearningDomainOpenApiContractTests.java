@@ -56,12 +56,12 @@ class LearningDomainOpenApiContractTests {
 
 	@Test
 	void writesNullableReferencesSoThatGeneratorsSeeThem() {
-		var card = assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
-			.extractingPath("$.components.schemas.ReviewSessionResponse.properties.card")
+		var next = assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.PathResponse.properties.next")
 			.convertTo(Map.class);
 
-		card.isEqualTo(Map.of("anyOf",
-				List.of(Map.of("$ref", "#/components/schemas/ReviewCardResponse"), Map.of("type", "null"))));
+		next.isEqualTo(Map.of("anyOf",
+				List.of(Map.of("$ref", "#/components/schemas/NextStepResponse"), Map.of("type", "null"))));
 	}
 
 }

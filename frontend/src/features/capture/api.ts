@@ -9,7 +9,7 @@ export type CardText = components['schemas']['CardTextRequest']
 
 const capturesKey = ['captures']
 
-/** A captured card changes what is waiting in review. */
+/** A captured card changes what can be reviewed. */
 function useRefreshAfterChange() {
   const queryClient = useQueryClient()
   return () => {

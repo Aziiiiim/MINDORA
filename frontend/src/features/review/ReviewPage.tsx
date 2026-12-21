@@ -1,106 +1,224 @@
-import { Link } from 'react-router'
-import { ApiError, errorMessage } from '@/api/client'
+import { useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryError } from '@/components/QueryError'
-import { useAnswer, useReviewSession, type Rating, type ReviewCard, type ReviewSession } from './api'
-import { CardBadge, Flashcard } from './Flashcard'
-import { formatInterval, formatNextDue } from './format'
+import { Button } from '@/components/ui/button'
+import { spineColor } from '@/features/domains/domainColor'
+import { useReviewDecks, type ReviewDeck } from './api'
+import {
+  cardCount,
+  COUNTS,
+  deckKey,
+  DIRECTIONS,
+  sessionPath,
+  STATUS_LABELS,
+  STATUSES,
+  type DrawnStatus,
+  type SessionDirection,
+} from './settings'
+
+const DIRECTION_LABELS: Record<SessionDirection, string> = {
+  FORWARD: 'Front first',
+  REVERSE: 'Back first',
+  BOTH: 'Both',
+}
 
 export function ReviewPage() {
-  const session = useReviewSession()
+  const decks = useReviewDecks()
 
   return (
     <>
-      <PageHeader title="Review" action={session.isSuccess && <SessionCounts session={session.data} />} />
-
-      {session.isPending && (
+      <PageHeader title="Review" />
+      {decks.isPending && (
         <p aria-busy="true" className="text-muted-foreground">
-          Loading your cards…
+          Loading your decks…
         </p>
       )}
-      {session.isError && <QueryError error={session.error} onRetry={() => session.refetch()} />}
-      {session.isSuccess &&
-        (session.data.card ? (
-          // Keyed by card, so that each card starts hidden and with its own timer.
-          <CardReview key={`${session.data.card.cardId}-${session.data.card.direction}`} card={session.data.card} />
+      {decks.isError && <QueryError error={decks.error} onRetry={() => decks.refetch()} />}
+      {decks.isSuccess &&
+        (decks.data.length === 0 ? (
+          <p className="max-w-prose text-muted-foreground">
+            No cards to review yet. Cards come from the decks of your{' '}
+            <Link to="/domains" className="font-semibold text-primary underline underline-offset-4">
+              domains
+            </Link>
+            .
+          </p>
         ) : (
-          <SessionOver session={session.data} />
+          <SessionForm decks={decks.data} />
         ))}
-
-      <Link
-        to="/review/practice"
-        className="mt-10 inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        Practise a deck freely, as long as you like
-      </Link>
     </>
   )
 }
 
-function SessionCounts({ session }: { session: ReviewSession }) {
-  return (
-    <p className="flex gap-4 text-sm text-muted-foreground">
-      <span>
-        <strong className="text-base font-semibold text-foreground tabular-nums">{session.dueCount}</strong> to review
-      </span>
-      <span>
-        <strong className="text-base font-semibold text-primary tabular-nums">{session.newCount}</strong> new
-      </span>
-    </p>
-  )
-}
+function SessionForm({ decks }: { decks: ReviewDeck[] }) {
+  const navigate = useNavigate()
+  const [chosenDecks, setChosenDecks] = useState<ReadonlySet<string>>(new Set())
+  const [chosenStatuses, setChosenStatuses] = useState<ReadonlySet<DrawnStatus>>(new Set(STATUSES))
+  const [count, setCount] = useState<number | null>(10)
+  const [direction, setDirection] = useState<SessionDirection>('FORWARD')
 
-function CardReview({ card }: { card: ReviewCard }) {
-  const answer = useAnswer()
+  const statuses = STATUSES.filter((status) => chosenStatuses.has(status))
+  const sessionDecks = decks.filter((deck) => chosenDecks.has(deckKey(deck)))
+  const matching = sessionDecks
+    .flatMap((deck) => statuses.map((status) => cardCount(deck, status)))
+    .reduce((total, cards) => total + cards, 0)
+  const drawn = Math.min(count ?? matching, matching)
+
+  const started = decks.filter((deck) => deck.started)
+  const notStarted = decks.filter((deck) => !deck.started)
+  const toggleDeck = (key: string) => setChosenDecks(toggled(chosenDecks, key))
 
   return (
-    <div className="grid gap-3">
-      <Flashcard
-        prompt={card.prompt}
-        answer={card.answer}
-        note={card.note}
-        context={
-          <>
-            <span>
-              {card.domainName}, {card.deckTitle}
-            </span>
-            {card.isNew && <CardBadge tone="primary">New</CardBadge>}
-            {card.direction === 'REVERSE' && <CardBadge>Other way round</CardBadge>}
-          </>
-        }
-        hint={(rating) => formatInterval(card.intervals[rating.toLowerCase() as Lowercase<Rating>])}
-        pending={answer.isPending}
-        onRate={(rating, durationMs) =>
-          answer.mutate({ cardId: card.cardId, direction: card.direction, rating, durationMs })
-        }
-      />
-      {answer.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {answer.error instanceof ApiError && answer.error.status === 409
-            ? 'This card was already answered, maybe in another tab. Here is the next one.'
-            : errorMessage(answer.error)}
-        </p>
+    <form
+      className="grid gap-8"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (drawn === 0) return
+        void navigate(sessionPath({ decks: sessionDecks.map(deckKey), statuses, direction, count }))
+      }}
+    >
+      {started.length > 0 && <DeckList label="Decks" decks={started} chosen={chosenDecks} onToggle={toggleDeck} />}
+      {notStarted.length > 0 && (
+        <DeckList label="Decks not started yet" decks={notStarted} chosen={chosenDecks} onToggle={toggleDeck} />
       )}
-    </div>
+
+      <Choices label="How many cards">
+        {COUNTS.map((value) => (
+          <Chip key={value ?? 'all'} type="radio" name="count" checked={count === value} onChange={() => setCount(value)}>
+            {value ?? 'All'}
+          </Chip>
+        ))}
+      </Choices>
+
+      <Choices label="Which cards">
+        {STATUSES.map((status) => (
+          <Chip
+            key={status}
+            type="checkbox"
+            name="status"
+            checked={chosenStatuses.has(status)}
+            onChange={() => setChosenStatuses(toggled(chosenStatuses, status))}
+          >
+            {STATUS_LABELS[status]}
+          </Chip>
+        ))}
+      </Choices>
+
+      <Choices label="Side shown">
+        {DIRECTIONS.map((value) => (
+          <Chip
+            key={value}
+            type="radio"
+            name="direction"
+            checked={direction === value}
+            onChange={() => setDirection(value)}
+          >
+            {DIRECTION_LABELS[value]}
+          </Chip>
+        ))}
+      </Choices>
+
+      {/* Stays in reach above the phone's tab bar, however long the list. */}
+      <Button
+        type="submit"
+        disabled={drawn === 0}
+        className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] h-12 text-base shadow-lg disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 md:bottom-6"
+      >
+        {sessionDecks.length === 0
+          ? 'Choose a deck'
+          : drawn === 0
+            ? 'No such card in these decks'
+            : `Review ${drawn} ${drawn === 1 ? 'card' : 'cards'}`}
+      </Button>
+    </form>
   )
 }
 
-function SessionOver({ session }: { session: ReviewSession }) {
-  if (!session.nextDueAt) {
-    return (
-      <p className="max-w-prose text-muted-foreground">
-        No cards to review yet. Cards come from the decks of your{' '}
-        <Link to="/domains" className="font-semibold text-primary underline underline-offset-4">
-          domains
-        </Link>
-        .
-      </p>
-    )
-  }
+type DeckListProps = {
+  label: string
+  decks: ReviewDeck[]
+  chosen: ReadonlySet<string>
+  onToggle: (key: string) => void
+}
+
+function DeckList({ label, decks, chosen, onToggle }: DeckListProps) {
   return (
-    <div className="grid gap-2">
-      <p className="font-heading text-2xl font-semibold">You’re done for now.</p>
-      <p className="text-muted-foreground">The next card is due {formatNextDue(session.nextDueAt)}.</p>
-    </div>
+    <fieldset>
+      <legend className="mb-3 text-lg font-semibold">{label}</legend>
+      <ul className="grid gap-3">
+        {decks.map((deck) => {
+          const key = deckKey(deck)
+          return (
+            <li key={key}>
+              <label className="relative flex cursor-pointer items-center gap-4 overflow-hidden rounded-r-lg border border-l-0 bg-card py-3 pr-4 pl-6 hover:bg-accent/40 has-checked:bg-accent/60 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0 left-0 w-2"
+                  style={{ backgroundColor: spineColor(deck.domainSlug) }}
+                />
+                <input
+                  type="checkbox"
+                  checked={chosen.has(key)}
+                  onChange={() => onToggle(key)}
+                  aria-label={deck.deckTitle}
+                  className="size-5 shrink-0 cursor-pointer accent-primary outline-none"
+                />
+                <span className="grid gap-0.5">
+                  <span className="font-semibold">{deck.deckTitle}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {deck.domainName} · {deckSummary(deck)}
+                  </span>
+                </span>
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+    </fieldset>
   )
+}
+
+/** E.g. "12 new, 3 not known, 1 mastered". */
+function deckSummary(deck: ReviewDeck): string {
+  return [
+    ...STATUSES.map((status) => ({ cards: cardCount(deck, status), label: STATUS_LABELS[status] })),
+    { cards: deck.counts.mastered, label: STATUS_LABELS.MASTERED },
+  ]
+    .filter(({ cards }) => cards > 0)
+    .map(({ cards, label }) => `${cards} ${label.toLowerCase()}`)
+    .join(', ')
+}
+
+function Choices({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <fieldset>
+      <legend className="mb-3 text-lg font-semibold">{label}</legend>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </fieldset>
+  )
+}
+
+type ChipProps = {
+  type: 'radio' | 'checkbox'
+  name: string
+  checked: boolean
+  onChange: () => void
+  children: ReactNode
+}
+
+/** A native radio button or checkbox, drawn as a button. */
+function Chip({ children, ...input }: ChipProps) {
+  return (
+    <label className="relative grid h-11 min-w-12 cursor-pointer place-items-center rounded-lg border bg-card px-4 hover:bg-accent/40 has-checked:border-primary has-checked:bg-primary/10 has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+      <input {...input} className="sr-only" />
+      <span>{children}</span>
+    </label>
+  )
+}
+
+function toggled<T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> {
+  const next = new Set(set)
+  if (!next.delete(value)) next.add(value)
+  return next
 }
