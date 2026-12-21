@@ -40,7 +40,7 @@ public class ActivityLog {
 		for (TypeTotal total : events.totalsByType(currentUser.id(), startOfToday, now)) {
 			totals.put(total.type(), total);
 		}
-		return new DayActivity(count(totals, ActivityType.CARD_REVIEWED), count(totals, ActivityType.CARD_PRACTISED),
+		return new DayActivity(count(totals, ActivityType.CARD_REVIEWED) + count(totals, ActivityType.CARD_PRACTISED),
 				duration(totals, ActivityType.CARD_REVIEWED).plus(duration(totals, ActivityType.CARD_PRACTISED)),
 				count(totals, ActivityType.LESSON_COMPLETED), count(totals, ActivityType.DECK_COMPLETED));
 	}
@@ -56,12 +56,10 @@ public class ActivityLog {
 	}
 
 	/**
-	 * @param reviews cards answered in review, on schedule
-	 * @param practised cards answered in free practice, off schedule
-	 * @param reviewTime time spent answering cards, review and practice, from the durations the app measured
+	 * @param reviews answers given to cards
+	 * @param reviewTime time spent answering cards, from the durations the app measured
 	 */
-	public record DayActivity(int reviews, int practised, Duration reviewTime, int lessonsCompleted,
-			int decksCompleted) {
+	public record DayActivity(int reviews, Duration reviewTime, int lessonsCompleted, int decksCompleted) {
 	}
 
 }

@@ -126,7 +126,7 @@ function PathStepRow({ step, domainSlug, done, progressLoaded }: PathStepRowProp
 
 /**
  * Decks are reviewed from the Review screen, all domains together. Here the learner decides when a
- * deck is known well enough to move on in the path; its cards keep coming back in review.
+ * deck is known well enough to move on in the path; its cards stay in review.
  */
 function DeckRow({ step, domainSlug, done, progressLoaded }: PathStepRowProps) {
   const setDone = useSetDone(domainSlug, 'deck', step.id)

@@ -1,6 +1,5 @@
 package dev.mindora.dashboard;
 
-import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,18 +23,18 @@ import dev.mindora.catalog.PathCatalog.StepKind;
 import dev.mindora.dashboard.NextSteps.NextStep;
 import dev.mindora.dashboard.NextSteps.PathStanding;
 import dev.mindora.progress.ProgressService;
-import dev.mindora.review.ReviewQueue;
-import dev.mindora.review.ReviewQueue.Waiting;
+import dev.mindora.review.ReviewOverview;
+import dev.mindora.review.ReviewOverview.StatusCounts;
 
 /**
- * The screen that opens every day, in a single request: what is waiting in review, where each
- * learning path stands, and what was done today. Read-only: it only composes the other modules.
+ * The screen that opens every day, in a single request: how well the cards are known, where
+ * each learning path stands, and what was done today. Read-only: it only composes the other modules.
  */
 @RestController
 @RequestMapping(path = "/api/today", produces = MediaType.APPLICATION_JSON_VALUE)
 class TodayController {
 
-	private final ReviewQueue reviewQueue;
+	private final ReviewOverview review;
 
 	private final PathCatalog paths;
 
@@ -43,8 +42,8 @@ class TodayController {
 
 	private final ActivityLog activity;
 
-	TodayController(ReviewQueue reviewQueue, PathCatalog paths, ProgressService progress, ActivityLog activity) {
-		this.reviewQueue = reviewQueue;
+	TodayController(ReviewOverview review, PathCatalog paths, ProgressService progress, ActivityLog activity) {
+		this.review = review;
 		this.paths = paths;
 		this.progress = progress;
 		this.activity = activity;
@@ -65,23 +64,19 @@ class TodayController {
 			.map(path -> NextSteps.standing(path, lessonsDone.get(path.domainSlug()), decksDone.get(path.domainSlug())))
 			.map(PathResponse::from)
 			.toList();
-		return new TodayResponse(ReviewResponse.from(reviewQueue.waiting()), pathResponses,
+		return new TodayResponse(ReviewResponse.from(review.startedDecks()), pathResponses,
 				ActivityResponse.from(activity.today()));
 	}
 
 	record TodayResponse(ReviewResponse review, List<PathResponse> paths, ActivityResponse activity) {
 	}
 
-	/**
-	 * @param hasCardNow whether opening the review now shows a card
-	 * @param nextDueAt when the next card is due, when there is nothing to review now
-	 */
-	record ReviewResponse(int dueCount, int newCount, boolean hasCardNow,
-			@Schema(types = { "string", "null" }, format = "date-time") Instant nextDueAt) {
+	/** The cards of the decks already started, by status; {@code unseen} are the new ones. */
+	record ReviewResponse(int unseen, int notKnown, int hard, int known, int mastered) {
 
-		static ReviewResponse from(Waiting waiting) {
-			return new ReviewResponse(waiting.dueCount(), waiting.newCount(), waiting.hasCardNow(),
-					waiting.nextDueAt());
+		static ReviewResponse from(StatusCounts counts) {
+			return new ReviewResponse(counts.unseen(), counts.notKnown(), counts.hard(), counts.known(),
+					counts.mastered());
 		}
 
 	}
@@ -106,15 +101,11 @@ class TodayController {
 
 	}
 
-	/**
-	 * @param practised cards answered in free practice, outside their schedule
-	 * @param reviewSeconds time spent answering cards today, review and practice
-	 */
-	record ActivityResponse(int reviews, int practised, long reviewSeconds, int lessonsCompleted,
-			int decksCompleted) {
+	/** @param reviewSeconds time spent answering cards today */
+	record ActivityResponse(int reviews, long reviewSeconds, int lessonsCompleted, int decksCompleted) {
 
 		static ActivityResponse from(DayActivity day) {
-			return new ActivityResponse(day.reviews(), day.practised(), day.reviewTime().toSeconds(),
+			return new ActivityResponse(day.reviews(), day.reviewTime().toSeconds(),
 					day.lessonsCompleted(), day.decksCompleted());
 		}
 

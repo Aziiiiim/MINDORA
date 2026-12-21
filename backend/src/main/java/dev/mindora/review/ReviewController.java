@@ -1,28 +1,32 @@
 package dev.mindora.review;
 
-import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
-import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import dev.mindora.review.ReviewService.ReviewItem;
-import dev.mindora.review.ReviewService.Session;
-import dev.mindora.review.fsrs.Rating;
-import io.swagger.v3.oas.annotations.media.Schema;
+import dev.mindora.review.ReviewService.DeckKey;
+import dev.mindora.review.ReviewService.DeckOverview;
+import dev.mindora.review.ReviewService.SessionCard;
 
 @RestController
 @RequestMapping(path = "/api/review", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -34,71 +38,82 @@ class ReviewController {
 		this.service = service;
 	}
 
-	@GetMapping("/session")
-	ReviewSessionResponse session() {
-		return ReviewSessionResponse.from(service.session());
-	}
-
-	/** Records an answer and returns what comes next, saving a round trip on the phone. */
-	@PostMapping(path = "/answers", consumes = MediaType.APPLICATION_JSON_VALUE)
-	ReviewSessionResponse answer(@Valid @RequestBody AnswerRequest request) {
-		return ReviewSessionResponse
-			.from(service.answer(request.cardId(), request.direction(), request.rating(), request.durationMs()));
-	}
-
-	/** Two answers to the same card at the same time, e.g. a double tap or two open tabs. */
-	@ExceptionHandler({ OptimisticLockingFailureException.class, DataIntegrityViolationException.class })
-	ProblemDetail concurrentAnswer() {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-				"This card was answered twice at the same time. The first answer was kept.");
+	@GetMapping("/decks")
+	List<ReviewDeckResponse> decks() {
+		return service.decks().stream().map(ReviewDeckResponse::from).toList();
 	}
 
 	/**
-	 * @param durationMs how long the answer took, if known
+	 * Draws cards at random: two calls give two different sessions.
+	 * @param deck the decks to draw from, each as {@code <domain slug>/<deck id>}
+	 * @param status the cards to draw from
+	 * @param count how many cards at most; all of them when absent
 	 */
-	record AnswerRequest(@NotNull UUID cardId, @NotNull Direction direction, @NotNull Rating rating,
+	@GetMapping("/session")
+	List<SessionCardResponse> session(@RequestParam List<String> deck, @RequestParam Set<CardStatus> status,
+			@RequestParam SessionDirection direction, @RequestParam(required = false) @Positive Integer count) {
+		Set<DeckKey> decks = deck.stream().map(ReviewController::parseDeck).collect(Collectors.toSet());
+		return service.draw(decks, status, direction, (count != null) ? count : Integer.MAX_VALUE)
+			.stream()
+			.map(SessionCardResponse::from)
+			.toList();
+	}
+
+	@PostMapping(path = "/answers", consumes = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void answer(@Valid @RequestBody AnswerRequest request) {
+		service.answer(request.cardId(), request.direction(), request.answer(), request.durationMs());
+	}
+
+	private static DeckKey parseDeck(String value) {
+		String[] parts = value.split("/", -1);
+		if (parts.length != 2) {
+			throw new ErrorResponseException(HttpStatus.BAD_REQUEST, ProblemDetail.forStatusAndDetail(
+					HttpStatus.BAD_REQUEST, "'%s' is not a deck: expected '<domain>/<deck>'.".formatted(value)), null);
+		}
+		return new DeckKey(parts[0], parts[1]);
+	}
+
+	/** @param durationMs how long the answer took, if known */
+	record AnswerRequest(@NotNull UUID cardId, @NotNull Direction direction, @NotNull Answer answer,
 			@PositiveOrZero @Schema(types = { "integer", "null" }, format = "int32") Integer durationMs) {
 	}
 
-	/**
-	 * @param card the next card, or none when the session is over
-	 * @param nextDueAt when the next card is due, when the session is over and some card is scheduled
-	 */
-	record ReviewSessionResponse(@Schema(types = { "object", "null" }) ReviewCardResponse card, int dueCount,
-			int newCount, @Schema(types = { "string", "null" }, format = "date-time") Instant nextDueAt) {
+	/** @param started whether the learner has begun this deck's module, or already answered its cards */
+	record ReviewDeckResponse(String domainSlug, String domainName, String deckId, String deckTitle, boolean started,
+			CountsResponse counts) {
 
-		static ReviewSessionResponse from(Session session) {
-			return new ReviewSessionResponse(
-					(session.next() != null) ? ReviewCardResponse.from(session.next()) : null, session.dueCount(),
-					session.newCount(), session.nextDueAt());
+		static ReviewDeckResponse from(DeckOverview deck) {
+			return new ReviewDeckResponse(deck.key().domainSlug(), deck.domainName(), deck.key().deckId(),
+					deck.deckTitle(), deck.started(), CountsResponse.from(deck.counts()));
 		}
 
 	}
 
-	/**
-	 * A card to review. {@code prompt} is the side shown first: the front, or the back for a reverse
-	 * review.
-	 */
-	record ReviewCardResponse(UUID cardId, Direction direction, String prompt, String answer,
-			@Schema(types = { "string", "null" }) String note, boolean isNew, String domainName, String deckTitle,
-			ReviewIntervalsResponse intervals) {
+	/** How many cards have each status; {@code unseen} are the new ones. */
+	record CountsResponse(int unseen, int notKnown, int hard, int known, int mastered) {
 
-		static ReviewCardResponse from(ReviewItem item) {
+		static CountsResponse from(Map<CardStatus, Integer> counts) {
+			return new CountsResponse(counts.getOrDefault(CardStatus.NEW, 0),
+					counts.getOrDefault(CardStatus.NOT_KNOWN, 0), counts.getOrDefault(CardStatus.HARD, 0),
+					counts.getOrDefault(CardStatus.KNOWN, 0), counts.getOrDefault(CardStatus.MASTERED, 0));
+		}
+
+	}
+
+	/** {@code prompt} is the side shown first: the front, or the back the other way round. */
+	record SessionCardResponse(UUID cardId, Direction direction, String prompt, String answer,
+			@Schema(types = { "string", "null" }) String note, CardStatus status, String domainName,
+			String deckTitle) {
+
+		static SessionCardResponse from(SessionCard item) {
 			var card = item.card();
 			boolean forward = item.direction() == Direction.FORWARD;
-			var intervals = item.intervals();
-			return new ReviewCardResponse(card.id(), item.direction(), forward ? card.front() : card.back(),
-					forward ? card.back() : card.front(), card.note(), item.isNew(), card.domainName(),
-					card.deckTitle(),
-					new ReviewIntervalsResponse(intervals.get(Rating.AGAIN).toSeconds(),
-							intervals.get(Rating.HARD).toSeconds(), intervals.get(Rating.GOOD).toSeconds(),
-							intervals.get(Rating.EASY).toSeconds()));
+			return new SessionCardResponse(card.id(), item.direction(), forward ? card.front() : card.back(),
+					forward ? card.back() : card.front(), card.note(), item.status(), card.domainName(),
+					card.deckTitle());
 		}
 
-	}
-
-	/** Seconds until the card comes back, for each possible answer. */
-	record ReviewIntervalsResponse(long again, long hard, long good, long easy) {
 	}
 
 }

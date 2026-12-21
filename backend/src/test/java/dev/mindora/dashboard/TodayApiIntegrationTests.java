@@ -2,8 +2,6 @@ package dev.mindora.dashboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.UnsupportedEncodingException;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 
 import org.junit.jupiter.api.AfterEach;
@@ -14,8 +12,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-
-import com.jayway.jsonpath.JsonPath;
 
 import dev.mindora.IntegrationTest;
 import dev.mindora.TestClock;
@@ -54,9 +50,7 @@ class TodayApiIntegrationTests {
 	void showsAFreshStart() {
 		var json = assertThat(mvc.get().uri("/api/today")).hasStatusOk().bodyJson();
 
-		json.extractingPath("$.review.dueCount").isEqualTo(0);
-		json.extractingPath("$.review.newCount").isEqualTo(3);
-		json.extractingPath("$.review.hasCardNow").isEqualTo(true);
+		json.extractingPath("$.review.unseen").as("the deck's lesson is not done yet").isEqualTo(0);
 		json.extractingPath("$.paths[0].domainSlug").isEqualTo("spanish-example");
 		json.extractingPath("$.paths[0].title").isEqualTo("First steps");
 		json.extractingPath("$.paths[0].doneSteps").isEqualTo(0);
@@ -76,6 +70,7 @@ class TodayApiIntegrationTests {
 		json.extractingPath("$.paths[0].next.type").isEqualTo("DECK");
 		json.extractingPath("$.paths[0].next.id").isEqualTo("greetings-cards");
 		json.extractingPath("$.activity.lessonsCompleted").isEqualTo(1);
+		json.extractingPath("$.review.unseen").isEqualTo(3);
 
 		assertThat(mvc.put().uri("/api/domains/spanish-example/decks/greetings-cards/completion"))
 			.hasStatus(HttpStatus.NO_CONTENT);
@@ -89,18 +84,19 @@ class TodayApiIntegrationTests {
 
 	@Test
 	void countsTodaysReviews() {
-		String session = json("/api/review/session");
+		String hola = jdbc.queryForObject("select id::text from card where external_id = 'hola'", String.class);
 		assertThat(mvc.post()
 			.uri("/api/review/answers")
 			.contentType("application/json")
-			.content("{\"cardId\":\"%s\",\"direction\":\"FORWARD\",\"rating\":\"GOOD\",\"durationMs\":3000}"
-				.formatted((String) JsonPath.read(session, "$.card.cardId"))))
-			.hasStatusOk();
+			.content("{\"cardId\":\"%s\",\"direction\":\"FORWARD\",\"answer\":\"HARD\",\"durationMs\":3000}"
+				.formatted(hola)))
+			.hasStatus(HttpStatus.NO_CONTENT);
 
 		var json = assertThat(mvc.get().uri("/api/today")).bodyJson();
 		json.extractingPath("$.activity.reviews").isEqualTo(1);
 		json.extractingPath("$.activity.reviewSeconds").isEqualTo(3);
-		json.extractingPath("$.review.newCount").isEqualTo(2);
+		json.extractingPath("$.review.hard").isEqualTo(1);
+		json.extractingPath("$.review.unseen").isEqualTo(2);
 	}
 
 	@Test
@@ -109,17 +105,7 @@ class TodayApiIntegrationTests {
 
 		var json = assertThat(mvc.get().uri("/api/today")).hasStatusOk().bodyJson();
 		json.extractingPath("$.paths").asArray().isEmpty();
-		json.extractingPath("$.review.hasCardNow").isEqualTo(false);
-		json.extractingPath("$.review.nextDueAt").isNull();
-	}
-
-	private String json(String uri) {
-		try {
-			return mvc.get().uri(uri).exchange().getResponse().getContentAsString(StandardCharsets.UTF_8);
-		}
-		catch (UnsupportedEncodingException ex) {
-			throw new IllegalStateException(ex);
-		}
+		json.extractingPath("$.review.unseen").isEqualTo(0);
 	}
 
 }

@@ -1,14 +1,14 @@
 # Mindora
 
 A personal learning platform that brings learning across several domains into one application:
-learning paths, flashcards with spaced repetition, notes and progress tracking, built on a shared
+learning paths, flashcards reviewed on demand, notes and progress tracking, built on a shared
 learning engine.
 
 The first domains are Bahasa Indonesia, Software Engineering, Finance & Trading, and Islam & Qur'an.
 New domains are data, not code: adding one never requires changes to the core platform.
 
 > **Status:** Phase 1 in progress. Content (domains, learning paths, lessons, cards) is imported from
-> files and browsable in the app; lessons can be marked as done and cards are reviewed with FSRS.
+> files and browsable in the app; lessons can be marked as done and cards are reviewed on demand.
 > See the [roadmap](docs/architecture.md#roadmap).
 
 ## Tech stack
@@ -58,8 +58,7 @@ By default the backend looks for `../mindora-content` next to this repository; s
 `mindora.content.dir` to change it. Without it, the app starts empty.
 
 Settings: `mindora.time-zone` (e.g. `Europe/Paris`, the machine's by default) decides when a new day
-starts, for reviews and the day's activity; `mindora.review.new-cards-per-day` (10 by default) limits
-the cards introduced each day. Personal settings go in `backend/config/application.properties`, which
+starts, for the day's activity. Personal settings go in `backend/config/application.properties`, which
 Spring Boot loads when it starts from `backend/` and Git ignores.
 
 Mindora is opened with a single password, `mindora.auth.password` (required: the backend does not

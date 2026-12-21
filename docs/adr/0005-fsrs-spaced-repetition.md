@@ -1,6 +1,6 @@
 # ADR 0005 — FSRS for spaced repetition
 
-- **Status:** Accepted, implementation choices added on 2026-12-17
+- **Status:** Superseded by [ADR 0009](0009-review-on-demand.md) on 2026-12-21
 - **Date:** 2026-12-17
 
 ## Context

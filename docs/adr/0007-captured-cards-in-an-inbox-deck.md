@@ -19,9 +19,7 @@ state (`card_state`, `review_log`) references the `card` table with foreign keys
   Captured cards carry `card.captured_at`.
 - The **content import never reads, updates or archives** captured decks, and `inbox` is a reserved
   deck id in the content files.
-- Captured cards are **introduced at once**, before the new cards of the learning paths, and do not
-  use up the daily allowance of new cards: the learner chose them today. Their reverse direction
-  still comes on a later day, like any card.
+- Captured cards are **reviewable at once**, by choosing the inbox deck for a session (ADR 0009).
 - A captured card can be corrected (its review history is kept) or removed, which archives it.
 
 ## Alternatives considered
@@ -34,7 +32,7 @@ state (`card_state`, `review_log`) references the `card` table with foreign keys
 
 ## Consequences
 
-- Review, FSRS and the activity log work for captured cards with no change.
+- Review and the activity log work for captured cards with no change.
 - Catalog tables now hold some personal data; it is identified by `captured` / `captured_at`, and
   must be included in backups (the whole database is, anyway).
 - A good captured card can later be moved to the content files by hand; that is not automated.

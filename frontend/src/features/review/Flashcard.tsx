@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import type { Rating } from './api'
+import type { Answer } from './api'
 
-const RATINGS: { rating: Rating; label: string; key: string }[] = [
-  { rating: 'AGAIN', label: 'Again', key: '1' },
-  { rating: 'HARD', label: 'Hard', key: '2' },
-  { rating: 'GOOD', label: 'Good', key: '3' },
-  { rating: 'EASY', label: 'Easy', key: '4' },
+const ANSWERS: { value: Answer; label: string; key: string }[] = [
+  { value: 'NOT_KNOWN', label: 'Not known', key: '1' },
+  { value: 'HARD', label: 'Hard', key: '2' },
+  { value: 'KNOWN', label: 'Knew it', key: '3' },
+  { value: 'MASTERED', label: 'Mastered', key: '4' },
 ]
 
 type FlashcardProps = {
@@ -15,19 +15,16 @@ type FlashcardProps = {
   note: string | null
   /** Where the card comes from and how it is shown, above the card. */
   context: ReactNode
-  /** Under each rating button, e.g. when the card would come back. */
-  hint?: (rating: Rating) => string
-  pending: boolean
   /** @param durationMs time from when the card appeared to the answer */
-  onRate: (rating: Rating, durationMs: number) => void
+  onAnswer: (answer: Answer, durationMs: number) => void
 }
 
 /**
- * A card to recall: the prompt, then the answer once turned over, then a rating. Mount it with a key
+ * A card to recall: the prompt, then the answer once turned over, then how well it was known. Mount it with a key
  * per card, so that each card starts hidden and with its own timer. Space or Enter turns it over;
- * keys 1 to 4 rate it.
+ * keys 1 to 4 answer.
  */
-export function Flashcard({ prompt, answer, note, context, hint, pending, onRate }: FlashcardProps) {
+export function Flashcard({ prompt, answer, note, context, onAnswer }: FlashcardProps) {
   const [revealed, setRevealed] = useState(false)
   const shownAt = useRef(0)
 
@@ -35,10 +32,7 @@ export function Flashcard({ prompt, answer, note, context, hint, pending, onRate
     shownAt.current = performance.now()
   }, [])
 
-  const rate = (rating: Rating) => {
-    if (pending) return
-    onRate(rating, Math.round(performance.now() - shownAt.current))
-  }
+  const choose = (value: Answer) => onAnswer(value, Math.round(performance.now() - shownAt.current))
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -48,8 +42,8 @@ export function Flashcard({ prompt, answer, note, context, hint, pending, onRate
         setRevealed(true)
         return
       }
-      const choice = RATINGS.find(({ key }) => key === event.key)
-      if (revealed && choice) rate(choice.rating)
+      const choice = ANSWERS.find(({ key }) => key === event.key)
+      if (revealed && choice) choose(choice.value)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -70,18 +64,16 @@ export function Flashcard({ prompt, answer, note, context, hint, pending, onRate
       </div>
 
       {revealed ? (
-        <div role="group" aria-label="How well did you remember?" className="grid grid-cols-4 gap-2">
-          {RATINGS.map(({ rating, label, key }) => (
+        <div role="group" aria-label="How well did you know it?" className="grid grid-cols-4 gap-2">
+          {ANSWERS.map(({ value, label, key }) => (
             <Button
-              key={rating}
-              variant={rating === 'GOOD' ? 'default' : 'outline'}
-              className="h-16 flex-col gap-0.5 text-base"
-              onClick={() => rate(rating)}
-              disabled={pending}
+              key={value}
+              variant={value === 'KNOWN' ? 'default' : 'outline'}
+              className="h-16 px-1 text-sm sm:text-base"
+              onClick={() => choose(value)}
               aria-keyshortcuts={key}
             >
               {label}
-              {hint && <span className="text-xs font-normal opacity-80">{hint(rating)}</span>}
             </Button>
           ))}
         </div>
@@ -99,16 +91,6 @@ export function Flashcard({ prompt, answer, note, context, hint, pending, onRate
 }
 
 /** The small labels next to a card's origin. */
-export function CardBadge({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'primary' }) {
-  return (
-    <span
-      className={
-        tone === 'primary'
-          ? 'rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary'
-          : 'rounded-full bg-muted px-2 py-0.5 font-semibold text-foreground'
-      }
-    >
-      {children}
-    </span>
-  )
+export function CardBadge({ children }: { children: ReactNode }) {
+  return <span className="rounded-full bg-muted px-2 py-0.5 font-semibold text-foreground">{children}</span>
 }
