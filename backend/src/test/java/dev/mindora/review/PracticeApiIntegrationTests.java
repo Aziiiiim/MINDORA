@@ -27,7 +27,7 @@ import dev.mindora.catalog.CatalogTestData;
 @IntegrationTest
 class PracticeApiIntegrationTests {
 
-	private static final String CARDS = "/api/practice/decks/spanish-example/greetings-cards/cards";
+	private static final String CARDS = "/api/practice/cards?deck=spanish-example/greetings-cards";
 
 	@Autowired
 	private MockMvcTester mvc;
@@ -142,11 +142,34 @@ class PracticeApiIntegrationTests {
 	void rejectsUnknownCardsAndDecks() {
 		assertThat(practise("00000000-0000-0000-0000-000000000000", "FORWARD", "GOOD", null))
 			.hasStatus(HttpStatus.NOT_FOUND);
-		assertThat(mvc.get().uri("/api/practice/decks/spanish-example/unknown/cards")).hasStatus(HttpStatus.NOT_FOUND);
+		assertThat(mvc.get().uri(CARDS + "&deck=spanish-example/unknown")).hasStatus(HttpStatus.NOT_FOUND);
+		assertThat(mvc.get().uri("/api/practice/cards?deck=greetings-cards")).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(mvc.get().uri("/api/practice/cards")).hasStatus(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
+	void combinesSeveralDecks() {
+		mvc.put().uri(completionOf("greetings")).exchange();
+		capture("Adiós.", "Goodbye.");
+		// A captured card is introduced first (ADR 0007): once reviewed, the inbox can be practised too.
+		reviewCurrent("GOOD");
+
+		var cards = assertThat(mvc.get().uri(CARDS + "&deck=spanish-example/inbox")).bodyJson();
+		cards.extractingPath("$[*].prompt").asArray().hasSize(7).contains("Hola.", "Adiós.");
+		cards.extractingPath("$[?(@.prompt == 'Hola.')].deckTitle").asArray().containsExactly("Greetings");
+		assertThat(mvc.get().uri(CARDS)).bodyJson().extractingPath("$").asArray().hasSize(6);
 	}
 
 	private static String completionOf(String lessonId) {
 		return "/api/domains/spanish-example/lessons/%s/completion".formatted(lessonId);
+	}
+
+	private void capture(String front, String back) {
+		assertThat(mvc.post()
+			.uri("/api/captures")
+			.contentType("application/json")
+			.content("{\"domainSlug\":\"spanish-example\",\"front\":\"%s\",\"back\":\"%s\"}".formatted(front, back)))
+			.hasStatus2xxSuccessful();
 	}
 
 	private String reviewCurrent(String rating) {

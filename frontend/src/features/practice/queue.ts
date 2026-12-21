@@ -16,25 +16,25 @@ export function shuffled<T>(items: readonly T[], random: () => number = Math.ran
 }
 
 /**
- * The queue after answering its first card. A forgotten card comes back a few cards later. When the
- * round is over, a new one starts with every card, reshuffled, and never with the card just seen.
+ * The queue after answering its first card. A forgotten card comes back a few cards later. Once every
+ * card is known, they all come back, reshuffled, and never starting with the card just seen.
  */
 export function nextQueue(
   queue: readonly PracticeCard[],
   forgotten: boolean,
   allCards: readonly PracticeCard[],
   random: () => number = Math.random,
-): { queue: PracticeCard[]; newRound: boolean } {
+): PracticeCard[] {
   const [current, ...rest] = queue
   if (forgotten) {
     rest.splice(Math.min(AGAIN_GAP, rest.length), 0, current)
   }
   if (rest.length > 0) {
-    return { queue: rest, newRound: false }
+    return rest
   }
   const round = shuffled(allCards, random)
   if (round.length > 1 && cardKey(round[0]) === cardKey(current)) {
     round.push(round.shift()!)
   }
-  return { queue: round, newRound: true }
+  return round
 }

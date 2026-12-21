@@ -8,33 +8,34 @@ const card = (id: string): PracticeCard => ({
   prompt: id,
   answer: id,
   note: null,
+  domainName: 'Domain',
+  deckTitle: 'Deck',
 })
 const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map(card)
 const ids = (cards: PracticeCard[]) => cards.map((one) => one.cardId)
 
 describe('practice queue', () => {
   it('moves on to the next card', () => {
-    expect(nextQueue([a, b, c], false, [a, b, c])).toEqual({ queue: [b, c], newRound: false })
+    expect(nextQueue([a, b, c], false, [a, b, c])).toEqual([b, c])
   })
 
   it('brings a forgotten card back a few cards later', () => {
-    expect(ids(nextQueue([a, b, c, d, e], true, [a, b, c, d, e]).queue)).toEqual(['b', 'c', 'd', 'a', 'e'])
+    expect(ids(nextQueue([a, b, c, d, e], true, [a, b, c, d, e]))).toEqual(['b', 'c', 'd', 'a', 'e'])
   })
 
   it('brings a forgotten card back at the end of a short round', () => {
-    expect(ids(nextQueue([a, b], true, [a, b]).queue)).toEqual(['b', 'a'])
+    expect(ids(nextQueue([a, b], true, [a, b]))).toEqual(['b', 'a'])
   })
 
   it('starts a new round with every card once the round is over', () => {
-    const { queue, newRound } = nextQueue([c], false, [a, b, c])
+    const queue = nextQueue([c], false, [a, b, c])
 
-    expect(newRound).toBe(true)
     expect(ids(queue).sort()).toEqual(['a', 'b', 'c'])
     expect(cardKey(queue[0])).not.toBe(cardKey(c))
   })
 
   it('keeps looping on a deck of one card', () => {
-    expect(nextQueue([a], false, [a])).toEqual({ queue: [a], newRound: true })
+    expect(nextQueue([a], false, [a])).toEqual([a])
   })
 
   it('shuffles without losing or duplicating cards', () => {

@@ -196,7 +196,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/practice/decks/{slug}/{deckId}/cards": {
+    "/api/practice/cards": {
         parameters: {
             query?: never;
             header?: never;
@@ -441,6 +441,8 @@ export interface components {
             prompt: string;
             answer: string;
             note: string | null;
+            domainName: string;
+            deckTitle: string;
         };
         LearningDomainResponse: {
             slug: string;
@@ -909,12 +911,11 @@ export interface operations {
     };
     cards: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-                deckId: string;
+            query: {
+                deck: string[];
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
