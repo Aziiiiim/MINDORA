@@ -85,7 +85,7 @@ describe('Practice', () => {
     expect((await screen.findByRole('region', { name: 'Card' })).textContent).toBe(first)
   })
 
-  it('says when no card of the deck has been met yet', async () => {
+  it('says when the deck is not open yet', async () => {
     server.use(http.get('*/api/practice/decks/bahasa-indonesia/m1-core/cards', () => HttpResponse.json([])))
 
     openDeck()

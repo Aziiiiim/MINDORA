@@ -56,7 +56,7 @@ class PracticeApiIntegrationTests {
 	}
 
 	@Test
-	void hasNothingToPractiseBeforeAnyReview() {
+	void hasNothingToPractiseBeforeAnyLessonOrReview() {
 		assertThat(mvc.get().uri("/api/practice/decks")).hasStatusOk().bodyJson().extractingPath("$").asArray().isEmpty();
 		assertThat(mvc.get().uri(CARDS)).hasStatusOk().bodyJson().extractingPath("$").asArray().isEmpty();
 	}
@@ -74,6 +74,40 @@ class PracticeApiIntegrationTests {
 		var cards = assertThat(mvc.get().uri(CARDS)).bodyJson();
 		cards.extractingPath("$[*].prompt").asArray().containsExactly("Hola.", "Buenos días.");
 		cards.extractingPath("$[*].direction").asArray().containsOnly("FORWARD");
+	}
+
+	@Test
+	void opensTheWholeDeckBothWaysOnceALessonOfItsModuleIsDone() {
+		assertThat(mvc.put().uri(completionOf("greetings"))).hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(mvc.get().uri("/api/practice/decks")).bodyJson().extractingPath("$[0].cardCount").isEqualTo(6);
+		var cards = assertThat(mvc.get().uri(CARDS)).bodyJson();
+		cards.extractingPath("$[*].prompt")
+			.asArray()
+			.containsExactly("Hola.", "Hello.", "Buenos días.", "Good morning.", "Gracias.", "Thank you.");
+
+		assertThat(mvc.delete().uri(completionOf("greetings"))).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(mvc.get().uri("/api/practice/decks")).bodyJson().extractingPath("$").asArray().isEmpty();
+	}
+
+	@Test
+	void keepsTheDecksOfOtherModulesClosed() {
+		assertThat(mvc.put().uri(completionOf("numbers"))).hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(mvc.get().uri("/api/practice/decks")).bodyJson().extractingPath("$").asArray().isEmpty();
+	}
+
+	@Test
+	void leavesACardNeverReviewedNew() {
+		mvc.put().uri(completionOf("greetings")).exchange();
+		String sessionBefore = body(mvc.get().uri("/api/review/session").exchange());
+		String cardId = JsonPath.read(sessionBefore, "$.card.cardId");
+
+		assertThat(practise(cardId, "FORWARD", "EASY", 1000)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(practise(cardId, "REVERSE", "AGAIN", 1000)).hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(jdbc.queryForObject("select count(*) from card_state", Integer.class)).isZero();
+		assertThat(body(mvc.get().uri("/api/review/session").exchange())).isEqualTo(sessionBefore);
 	}
 
 	@Test
@@ -109,6 +143,10 @@ class PracticeApiIntegrationTests {
 		assertThat(practise("00000000-0000-0000-0000-000000000000", "FORWARD", "GOOD", null))
 			.hasStatus(HttpStatus.NOT_FOUND);
 		assertThat(mvc.get().uri("/api/practice/decks/spanish-example/unknown/cards")).hasStatus(HttpStatus.NOT_FOUND);
+	}
+
+	private static String completionOf(String lessonId) {
+		return "/api/domains/spanish-example/lessons/%s/completion".formatted(lessonId);
 	}
 
 	private String reviewCurrent(String rating) {

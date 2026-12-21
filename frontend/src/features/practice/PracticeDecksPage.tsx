@@ -24,7 +24,7 @@ export function PracticeDecksPage() {
       {decks.isSuccess &&
         (decks.data.length === 0 ? (
           <p className="max-w-prose text-muted-foreground">
-            Nothing to practise yet: a card can be practised once you have met it in review.
+            Nothing to practise yet. A deck opens here as soon as you finish a lesson of its module.
           </p>
         ) : (
           <ul aria-label="Decks" className="grid gap-3">
