@@ -133,6 +133,11 @@ desktop. The TypeScript API client is generated from the backend's OpenAPI speci
 
 Navigation: **Today** · **Review** · **Capture** · **Domains** · **Notes** (a **Progress** section comes with statistics).
 
+Text in Arabic script needs nothing special in the content. Each block of a lesson, and each card,
+reads right to left when its first letter is Arabic, and Arabic is set larger, with more line height
+for its vowel marks. The Qur'anic font (KFGQPC Warsh, distributed as is under its licence) applies to
+Arabic script only, and is downloaded only by pages that show some.
+
 ### Runtime
 
 - Locally: the Spring Boot application and PostgreSQL in Docker Compose, on `localhost`.
@@ -151,7 +156,7 @@ Issues, with one milestone per increment: see [Planning and backlog](#planning-a
 | 0. Walking skeleton | Repository, CI, Spring Boot + React + PostgreSQL running locally, one end-to-end feature | Done |
 | 1. MVP | The increments below, in this order | Two weeks of real daily use, from the iPhone |
 | 2. Knowledge | Skills, assessments, quizzes and exercises, measured mastery, weakness signals | The dashboard shows actual weaknesses |
-| 3. Second domain | A second domain and its first specialized tool | Added without touching the core (verified by module tests) |
+| 3. Second domain | Islam & Qur'an, with the existing tools first: lessons, decks (one memorisation deck per surah) and Arabic text display; a specialized tool only when one proves necessary | Added without touching the core (verified by module tests) |
 | 4. Mobility extras | Offline review with synchronization | Reviews work without network and sync back |
 | 5. AI assistance (optional) | Card generation from lessons, reviewed before activation | — |
 

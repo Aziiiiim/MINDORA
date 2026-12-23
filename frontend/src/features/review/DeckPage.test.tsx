@@ -44,6 +44,20 @@ describe('DeckPage', () => {
     )
   })
 
+  it('lets Arabic cards read right to left', async () => {
+    const verses: ReviewDeck = {
+      ...deck,
+      cards: [{ cardId: 'v1', front: 'ࡰ۬لرَّحْمَٰنِ ࡴ۬لرَّحِيمِ', back: 'le Tout Miséricordieux', note: null }],
+    }
+    server.use(http.get('*/api/review/decks', () => HttpResponse.json([verses])))
+    openDeck()
+
+    const front = await screen.findByText('ࡰ۬لرَّحْمَٰنِ ࡴ۬لرَّحِيمِ')
+    expect(front).toHaveAttribute('dir', 'rtl')
+    expect(front).toHaveAttribute('data-arabic')
+    expect(screen.getByText('le Tout Miséricordieux')).not.toHaveAttribute('data-arabic')
+  })
+
   it('says when the deck does not exist', async () => {
     openDeck('nope')
 

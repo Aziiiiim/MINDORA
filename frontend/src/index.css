@@ -4,11 +4,26 @@
 @import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/atkinson-hyperlegible-next";
 
+/*
+ * Qur'anic text in the riwaya of Warsh, from the King Fahd Glorious Qur'an Printing Complex (licence
+ * next to the file: it may be distributed, never modified). It is listed first in the font stacks,
+ * but its unicode-range limits it to Arabic script (the same ranges as src/lib/arabic.ts): Latin
+ * text keeps its own font, and pages without Arabic never download it. Arabic is set larger than
+ * Latin text so that its vowel marks stay readable.
+ */
+@font-face {
+    font-family: 'KFGQPC Warsh';
+    src: url('./assets/fonts/kfgqpc-warsh-3.0.ttf') format('truetype');
+    font-display: swap;
+    size-adjust: 135%;
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: 'KFGQPC Warsh', 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'KFGQPC Warsh', 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -197,7 +212,7 @@
 
     .lesson-body ul,
     .lesson-body ol {
-        padding-left: 1.4em;
+        padding-inline-start: 1.4em;
     }
 
     .lesson-body ul {
@@ -214,8 +229,9 @@
 
     /* Example sentences, marked by the domain's colour. */
     .lesson-body blockquote {
-        padding: 0.2em 0 0.2em 1em;
-        border-left: 3px solid var(--spine, var(--border));
+        padding-block: 0.2em;
+        padding-inline-start: 1em;
+        border-inline-start: 3px solid var(--spine, var(--border));
         color: var(--foreground);
     }
 
@@ -246,7 +262,7 @@
     .lesson-table th {
         background: var(--muted);
         font-weight: 600;
-        text-align: left;
+        text-align: start;
     }
 
     .lesson-table th,
@@ -263,4 +279,9 @@
     .lesson-body hr {
         border-color: var(--border);
     }
+}
+
+/* Arabic, wherever it appears (see textDirection in src/lib/arabic.ts): room for its vowel marks. */
+[data-arabic] {
+    line-height: 2.1;
 }

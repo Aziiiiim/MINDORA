@@ -9,6 +9,7 @@ import { deckKey, useReviewDecks, type ReviewDeck } from './api'
 import { Chip } from './Chip'
 import { buildSession, DIRECTIONS, type SessionDirection } from './session'
 import type { SessionState } from './SessionPage'
+import { textDirection } from '@/lib/arabic'
 
 const DIRECTION_LABELS: Record<SessionDirection, string> = {
   FORWARD: 'Front first',
@@ -222,8 +223,12 @@ function CardList({ deck, unticked, onToggle, onSetAll }: CardListProps) {
                 className="size-5 shrink-0 cursor-pointer accent-primary outline-none"
               />
               <span className="grid min-w-0 gap-0.5">
-                <span className="font-semibold">{card.front}</span>
-                <span className="text-sm text-muted-foreground">{card.back}</span>
+                <span {...textDirection(card.front)} className="font-semibold">
+                  {card.front}
+                </span>
+                <span {...textDirection(card.back)} className="text-sm text-muted-foreground">
+                  {card.back}
+                </span>
               </span>
             </label>
           </li>
