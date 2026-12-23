@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { shuffled, type SessionCard } from './session'
+import { textDirection } from '@/lib/arabic'
 
 /** What the review page hands over to the session, in the history entry: it survives a reload. */
 export type SessionState = { cards: SessionCard[] }
@@ -81,11 +82,19 @@ function Session({ cards: initialCards }: { cards: SessionCard[] }) {
             aria-label={revealed ? undefined : `Show the answer: ${current.prompt}`}
             className="grid min-h-64 cursor-pointer content-center gap-6 rounded-2xl border bg-card px-6 py-10 text-center outline-none hover:bg-accent/20 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-card"
           >
-            <span className="font-heading text-3xl font-semibold text-balance md:text-4xl">{current.prompt}</span>
+            <span {...textDirection(current.prompt)} className="font-heading text-3xl font-semibold text-balance md:text-4xl">
+              {current.prompt}
+            </span>
             {revealed ? (
               <span className="grid gap-3 border-t pt-6">
-                <span className="text-2xl text-balance">{current.answer}</span>
-                {current.note && <span className="text-muted-foreground">{current.note}</span>}
+                <span {...textDirection(current.answer)} className="text-2xl text-balance">
+                  {current.answer}
+                </span>
+                {current.note && (
+                  <span {...textDirection(current.note)} className="text-muted-foreground">
+                    {current.note}
+                  </span>
+                )}
               </span>
             ) : (
               <span className="text-sm text-muted-foreground">Tap to show the answer</span>

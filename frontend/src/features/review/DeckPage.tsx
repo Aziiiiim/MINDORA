@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { QueryError } from '@/components/QueryError'
 import { Button } from '@/components/ui/button'
 import { deckKey, useReviewDecks, type ReviewDeck } from './api'
+import { textDirection } from '@/lib/arabic'
 
 /** A deck's cards, in deck order. */
 export function DeckPage() {
@@ -47,9 +48,15 @@ function DeckCards({ deck }: { deck: ReviewDeck }) {
       <ul aria-label="Cards" className="grid divide-y rounded-lg border bg-card px-4">
         {deck.cards.map((card) => (
           <li key={card.cardId} className="grid gap-0.5 py-3">
-            <span className="font-semibold">{card.front}</span>
-            <span>{card.back}</span>
-            {card.note && <span className="text-sm text-muted-foreground">{card.note}</span>}
+            <span {...textDirection(card.front)} className="font-semibold">
+              {card.front}
+            </span>
+            <span {...textDirection(card.back)}>{card.back}</span>
+            {card.note && (
+              <span {...textDirection(card.note)} className="text-sm text-muted-foreground">
+                {card.note}
+              </span>
+            )}
           </li>
         ))}
       </ul>

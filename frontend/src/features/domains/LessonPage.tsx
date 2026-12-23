@@ -10,6 +10,7 @@ import { LessonNotes } from '@/features/notes/LessonNotes'
 import { useDomain, useLesson, useProgress, useSetDone, type Lesson } from './api'
 import { spineColor } from './domainColor'
 import { nextLesson } from './path'
+import { rehypeArabic } from '@/lib/arabic'
 
 export function LessonPage() {
   const { slug = '', lessonId = '' } = useParams()
@@ -51,7 +52,7 @@ function LessonContent({ lesson }: { lesson: Lesson }) {
       <h1 className="mb-8 text-3xl font-bold text-balance md:text-4xl">{lesson.title}</h1>
       <div className="lesson-body" style={{ '--spine': color } as CSSProperties}>
         {/* Raw HTML in the Markdown is not rendered: lessons are text, never markup to execute. */}
-        <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+        <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeArabic]} components={markdownComponents}>
           {lesson.body}
         </Markdown>
       </div>

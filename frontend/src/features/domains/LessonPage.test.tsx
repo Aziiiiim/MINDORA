@@ -98,6 +98,44 @@ describe('LessonPage', () => {
     expect(container.querySelector('b')).toBeNull()
   })
 
+  it('lets Arabic text read right to left and gives it room', async () => {
+    server.use(
+      http.get('*/api/domains/bahasa-indonesia/lessons/m1-pronouns', () =>
+        HttpResponse.json({
+          ...pronouns,
+          body: [
+            'ࡴ۬لْحَمْدُ لِلهِ رَبِّ ࡴ۬لْعَٰلَمِينَ',
+            '',
+            '> مَلِكِ يَوْمِ ࡴ۬لدِّينِ',
+            '',
+            'Le mot رَبِّ veut dire Seigneur.',
+            '',
+            'Sans arabe.',
+            '',
+            '- ࡲٜهْدِنَا ࡰ۬لصِّرَٰطَ',
+            '- Guide-nous.',
+          ].join('\n'),
+        }),
+      ),
+    )
+    openLesson()
+
+    const verse = await screen.findByText(/لِلهِ/)
+    expect(verse).toHaveAttribute('dir', 'rtl')
+    expect(verse).toHaveAttribute('data-arabic')
+    // The quote itself turns, so that its mark moves to the right.
+    expect(screen.getByText(/يَوْمِ/).closest('blockquote')).toHaveAttribute('dir', 'rtl')
+    const quoting = screen.getByText(/veut dire Seigneur/)
+    expect(quoting).not.toHaveAttribute('dir')
+    expect(quoting).toHaveAttribute('data-arabic')
+    const french = screen.getByText('Sans arabe.')
+    expect(french).not.toHaveAttribute('dir')
+    expect(french).not.toHaveAttribute('data-arabic')
+    // In a list that starts in Arabic, a French item turns back to left to right.
+    expect(screen.getByRole('list')).toHaveAttribute('dir', 'rtl')
+    expect(screen.getByText('Guide-nous.')).toHaveAttribute('dir', 'ltr')
+  })
+
   it('marks the lesson as done, then as not done', async () => {
     const user = userEvent.setup()
     openLesson()
