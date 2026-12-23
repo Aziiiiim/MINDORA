@@ -1,174 +1,125 @@
 import { ArrowLeft } from 'lucide-react'
-import { useState } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router'
-import { ApiError, errorMessage } from '@/api/client'
-import { QueryError } from '@/components/QueryError'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { useAnswer, useSessionCards, type SessionCard } from './api'
-import { CardBadge, Flashcard } from './Flashcard'
-import { answerCard, endLoop, skipRound, startLoop, troubleCards, type Loop } from './loop'
-import { parseSettings, type SessionSettings } from './settings'
+import { shuffled, type SessionCard } from './session'
+
+/** What the review page hands over to the session, in the history entry: it survives a reload. */
+export type SessionState = { cards: SessionCard[] }
 
 export function SessionPage() {
-  const [searchParams] = useSearchParams()
-  const settings = parseSettings(searchParams)
+  const state = useLocation().state as SessionState | null
 
-  if (settings.decks.length === 0) return <Navigate to="/review" replace />
-  return <Session key={searchParams.toString()} settings={settings} />
+  // Opened without cards, e.g. from a bookmark: there is nothing to go through.
+  if (!state?.cards?.length) return <Navigate to="/review" replace />
+  return <Session cards={state.cards} />
 }
 
-function Session({ settings }: { settings: SessionSettings }) {
-  const cards = useSessionCards(settings)
+function Session({ cards: initialCards }: { cards: SessionCard[] }) {
+  const [cards, setCards] = useState(initialCards)
+  const [index, setIndex] = useState(0)
+  const [revealed, setRevealed] = useState(false)
+  const current = cards[index]
+
+  const next = () => {
+    setIndex(index + 1)
+    setRevealed(false)
+  }
+  const restart = () => {
+    setCards(shuffled(cards))
+    setIndex(0)
+    setRevealed(false)
+  }
+
+  useEffect(() => {
+    if (!current) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return
+      // A focused button already reacts to Space and Enter on its own.
+      if (event.target instanceof HTMLButtonElement) return
+      if (event.key === ' ' || event.key === 'Enter' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        if (!revealed && event.key !== 'ArrowRight') setRevealed(true)
+        else next()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
 
   return (
     <>
-      <Link
-        to="/review"
-        className="mb-6 inline-flex items-center gap-1.5 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        <ArrowLeft aria-hidden className="size-4" /> Review
-      </Link>
-      {cards.isPending && (
-        <p aria-busy="true" className="text-muted-foreground">
-          Drawing your cards…
-        </p>
-      )}
-      {cards.isError &&
-        (cards.error instanceof ApiError && cards.error.status === 404 ? (
-          <p>One of these decks doesn’t exist, or is no longer in the content repository.</p>
-        ) : (
-          <QueryError error={cards.error} onRetry={() => cards.refetch()} />
-        ))}
-      {cards.isSuccess &&
-        (cards.data.length === 0 ? (
-          <p className="max-w-prose text-muted-foreground">No card matches these choices any more.</p>
-        ) : (
-          // Keyed by draw, so that new cards start a new session.
-          <SessionLoop
-            key={cards.dataUpdatedAt}
-            cards={cards.data}
-            onDrawAgain={() => cards.refetch()}
-            drawing={cards.isFetching}
-          />
-        ))}
-    </>
-  )
-}
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <Link
+          to="/review"
+          className="inline-flex items-center gap-1.5 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ArrowLeft aria-hidden className="size-4" /> Review
+        </Link>
+        {current && (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {index + 1} / {cards.length}
+          </span>
+        )}
+      </div>
 
-type SessionLoopProps = { cards: SessionCard[]; onDrawAgain: () => void; drawing: boolean }
-
-function SessionLoop({ cards, onDrawAgain, drawing }: SessionLoopProps) {
-  const [loop, setLoop] = useState(() => startLoop(cards))
-  // Tells two showings of the same card apart, so that each one starts hidden.
-  const [showing, setShowing] = useState(0)
-  const answer = useAnswer()
-  const current = loop.queue[0]?.card
-
-  const goTo = (next: Loop) => {
-    setLoop(next)
-    setShowing((value) => value + 1)
-  }
-
-  return (
-    <div className="grid gap-3">
       {current ? (
-        <>
-          <Flashcard
-            key={showing}
-            prompt={current.prompt}
-            answer={current.answer}
-            note={current.note}
-            context={
-              <>
-                <span>
-                  {current.domainName}, {current.deckTitle}
-                </span>
-                {loop.rounds.length > 1 && <CardBadge>{roundLabel(loop)}</CardBadge>}
-                {current.direction === 'REVERSE' && <CardBadge>Other way round</CardBadge>}
-              </>
-            }
-            onAnswer={(value, durationMs) => {
-              answer.mutate({ cardId: current.cardId, direction: current.direction, answer: value, durationMs })
-              goTo(answerCard(loop, value))
-            }}
-          />
-          <div className="mt-3 flex justify-center gap-2">
-            {loop.round < loop.rounds.length - 1 && (
-              <Button variant="ghost" className="h-11 px-4 text-muted-foreground" onClick={() => goTo(skipRound(loop))}>
-                Move on to the next group
-              </Button>
+        <section aria-label="Card" className="grid gap-6">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span>
+              {current.domainName}, {current.deckTitle}
+            </span>
+            {current.reversed && (
+              <span className="rounded-full bg-muted px-2 py-0.5 font-semibold text-foreground">Other way round</span>
             )}
-            <Button variant="ghost" className="h-11 px-4 text-muted-foreground" onClick={() => goTo(endLoop(loop))}>
-              Finish
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setRevealed(true)}
+            disabled={revealed}
+            aria-label={revealed ? undefined : `Show the answer: ${current.prompt}`}
+            className="grid min-h-64 cursor-pointer content-center gap-6 rounded-2xl border bg-card px-6 py-10 text-center outline-none hover:bg-accent/20 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-card"
+          >
+            <span className="font-heading text-3xl font-semibold text-balance md:text-4xl">{current.prompt}</span>
+            {revealed ? (
+              <span className="grid gap-3 border-t pt-6">
+                <span className="text-2xl text-balance">{current.answer}</span>
+                {current.note && <span className="text-muted-foreground">{current.note}</span>}
+              </span>
+            ) : (
+              <span className="text-sm text-muted-foreground">Tap to show the answer</span>
+            )}
+          </button>
+
+          <Button className="h-16 text-base" onClick={next} aria-keyshortcuts="ArrowRight">
+            Next
+          </Button>
+
+          <p className="hidden text-center text-sm text-muted-foreground md:block">
+            Space shows the answer, then goes to the next card.
+          </p>
+        </section>
+      ) : (
+        <section aria-labelledby="session-over" className="grid gap-6">
+          <div className="grid gap-2">
+            <h1 id="session-over" className="text-2xl font-semibold">
+              Session over
+            </h1>
+            <p className="text-muted-foreground">
+              You went through {cards.length} {cards.length === 1 ? 'card' : 'cards'}.
+            </p>
+          </div>
+          <div className="grid gap-2 sm:flex">
+            <Button className="h-12 px-6 text-base" onClick={restart}>
+              Go through them again
+            </Button>
+            <Button asChild variant="outline" className="h-12 px-6 text-base">
+              <Link to="/review">Choose other cards</Link>
             </Button>
           </div>
-        </>
-      ) : (
-        <SessionOver
-          trouble={troubleCards(loop)}
-          // Started as cards not known, whatever the last answer was: the point is to insist on them.
-          onRetry={(trouble) => goTo(startLoop(trouble.map((card) => ({ ...card, status: 'NOT_KNOWN' }))))}
-          onDrawAgain={onDrawAgain}
-          drawing={drawing}
-        />
+        </section>
       )}
-      {answer.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          The last answer could not be saved: {errorMessage(answer.error)}
-        </p>
-      )}
-    </div>
-  )
-}
-
-function roundLabel(loop: Loop): string {
-  const groups = loop.rounds[loop.round]
-  return groups.length === 1 ? `Group ${groups[0] + 1}` : `Groups 1 to ${groups.length} mixed`
-}
-
-type SessionOverProps = {
-  trouble: SessionCard[]
-  onRetry: (trouble: SessionCard[]) => void
-  onDrawAgain: () => void
-  drawing: boolean
-}
-
-function SessionOver({ trouble, onRetry, onDrawAgain, drawing }: SessionOverProps) {
-  return (
-    <section aria-labelledby="session-over" className="grid gap-6">
-      <div className="grid gap-2">
-        <h1 id="session-over" className="text-2xl font-semibold">
-          Session over
-        </h1>
-        <p className="text-muted-foreground">
-          {trouble.length === 0 ? 'No card gave you trouble.' : 'These cards gave you trouble:'}
-        </p>
-      </div>
-      {trouble.length > 0 && (
-        <ul className="grid divide-y rounded-lg border bg-card px-4">
-          {trouble.map((card) => (
-            <li key={card.cardId} className="grid gap-0.5 py-3">
-              <span className="font-semibold">{card.prompt}</span>
-              <span className="text-muted-foreground">{card.answer}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="grid gap-2 sm:flex">
-        {trouble.length > 0 && (
-          <Button className="h-12 px-6 text-base" onClick={() => onRetry(trouble)}>
-            Go over {trouble.length === 1 ? 'this card' : `these ${trouble.length} cards`} again
-          </Button>
-        )}
-        <Button
-          variant={trouble.length > 0 ? 'outline' : 'default'}
-          className="h-12 px-6 text-base"
-          onClick={onDrawAgain}
-          disabled={drawing}
-        >
-          Draw new cards
-        </Button>
-      </div>
-    </section>
+    </>
   )
 }

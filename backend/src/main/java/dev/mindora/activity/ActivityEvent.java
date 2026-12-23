@@ -31,20 +31,16 @@ class ActivityEvent {
 	@Column(name = "occurred_at", nullable = false, updatable = false)
 	private Instant occurredAt;
 
-	@Column(name = "duration_ms", updatable = false)
-	private Integer durationMs;
-
 	protected ActivityEvent() {
 		// Required by JPA
 	}
 
-	ActivityEvent(UUID userId, ActivityType type, UUID refId, Instant occurredAt, Integer durationMs) {
+	ActivityEvent(UUID userId, ActivityType type, UUID refId, Instant occurredAt) {
 		this.id = UUID.randomUUID();
 		this.userId = userId;
 		this.type = type;
 		this.refId = refId;
 		this.occurredAt = occurredAt;
-		this.durationMs = durationMs;
 	}
 
 }

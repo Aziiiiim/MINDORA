@@ -9,9 +9,9 @@ import org.springframework.data.jpa.repository.Query;
 
 interface ActivityEventRepository extends JpaRepository<ActivityEvent, UUID> {
 
-	/** Per type, how many events happened in {@code [from, to]} and how long they took in total. */
+	/** Per type, how many events happened in {@code [from, to]}. */
 	@Query("""
-			select new dev.mindora.activity.TypeTotal(e.type, count(e), coalesce(sum(e.durationMs), 0L))
+			select new dev.mindora.activity.TypeTotal(e.type, count(e))
 			from ActivityEvent e
 			where e.userId = :userId and e.occurredAt >= :from and e.occurredAt <= :to
 			group by e.type

@@ -1,6 +1,6 @@
 # ADR 0009 — Review on demand, driven by the learner
 
-- **Status:** Accepted, supersedes [ADR 0005](0005-fsrs-spaced-repetition.md)
+- **Status:** Superseded by [ADR 0010](0010-review-without-statuses.md) on 2026-12-23; it superseded [ADR 0005](0005-fsrs-spaced-repetition.md)
 - **Date:** 2026-12-21
 
 ## Context

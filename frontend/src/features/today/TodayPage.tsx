@@ -26,7 +26,7 @@ export function TodayPage() {
 function TodayOverview({ today }: { today: Today }) {
   return (
     <div className="grid gap-10">
-      <ReviewSummary review={today.review} />
+      <ReviewSummary />
 
       <section aria-labelledby="continue" className="grid gap-4">
         <h2 id="continue" className="text-xl font-semibold">
@@ -53,32 +53,13 @@ function TodayOverview({ today }: { today: Today }) {
   )
 }
 
-function ReviewSummary({ review }: { review: Today['review'] }) {
-  const counts = [
-    { label: 'not known', value: review.notKnown },
-    { label: 'hard', value: review.hard },
-    { label: 'known', value: review.known },
-    { label: 'new', value: review.unseen },
-    { label: 'mastered', value: review.mastered },
-  ].filter(({ value }) => value > 0)
-
+function ReviewSummary() {
   return (
     <section aria-labelledby="review" className="grid gap-4 rounded-2xl border bg-card p-6">
       <h2 id="review" className="text-xl font-semibold">
         Your cards
       </h2>
-      {counts.length === 0 ? (
-        <p className="text-muted-foreground">No deck started yet. Finishing a lesson starts the deck of its module.</p>
-      ) : (
-        <ul className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
-          {counts.map(({ label, value }) => (
-            <li key={label}>
-              <strong className="font-heading text-3xl font-semibold text-foreground tabular-nums">{value}</strong>{' '}
-              {label}
-            </li>
-          ))}
-        </ul>
-      )}
+      <p className="text-muted-foreground">Pick the cards you want and go through them.</p>
       <Link
         to="/review"
         className="inline-flex h-12 items-center justify-center gap-2 justify-self-start rounded-md bg-primary px-6 text-base font-semibold text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -156,9 +137,7 @@ function PathCard({ path }: { path: PathStanding }) {
 }
 
 function ActivitySummary({ activity }: { activity: DayActivity }) {
-  const minutes = Math.round(activity.reviewSeconds / 60)
-  const completed = activity.lessonsCompleted + activity.decksCompleted
-  const nothingYet = activity.reviews === 0 && completed === 0
+  const nothingYet = activity.lessonsCompleted + activity.decksCompleted === 0
 
   return (
     <section aria-labelledby="done-today" className="grid gap-2">
@@ -169,12 +148,6 @@ function ActivitySummary({ activity }: { activity: DayActivity }) {
         <p className="text-muted-foreground">Nothing yet today.</p>
       ) : (
         <ul className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
-          {activity.reviews > 0 && (
-            <li>
-              <strong className="text-foreground tabular-nums">{activity.reviews}</strong>{' '}
-              {activity.reviews === 1 ? 'card reviewed' : 'cards reviewed'}
-            </li>
-          )}
           {activity.lessonsCompleted > 0 && (
             <li>
               <strong className="text-foreground tabular-nums">{activity.lessonsCompleted}</strong>{' '}
@@ -185,11 +158,6 @@ function ActivitySummary({ activity }: { activity: DayActivity }) {
             <li>
               <strong className="text-foreground tabular-nums">{activity.decksCompleted}</strong>{' '}
               {activity.decksCompleted === 1 ? 'deck' : 'decks'} done
-            </li>
-          )}
-          {minutes > 0 && (
-            <li>
-              <strong className="text-foreground tabular-nums">{minutes}</strong> min on cards
             </li>
           )}
         </ul>
