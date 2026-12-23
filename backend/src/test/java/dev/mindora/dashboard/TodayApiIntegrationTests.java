@@ -50,7 +50,6 @@ class TodayApiIntegrationTests {
 	void showsAFreshStart() {
 		var json = assertThat(mvc.get().uri("/api/today")).hasStatusOk().bodyJson();
 
-		json.extractingPath("$.review.unseen").as("the deck's lesson is not done yet").isEqualTo(0);
 		json.extractingPath("$.paths[0].domainSlug").isEqualTo("spanish-example");
 		json.extractingPath("$.paths[0].title").isEqualTo("First steps");
 		json.extractingPath("$.paths[0].doneSteps").isEqualTo(0);
@@ -58,7 +57,7 @@ class TodayApiIntegrationTests {
 		json.extractingPath("$.paths[0].next.type").isEqualTo("LESSON");
 		json.extractingPath("$.paths[0].next.id").isEqualTo("greetings");
 		json.extractingPath("$.paths[0].next.moduleTitle").isEqualTo("Saying hello");
-		json.extractingPath("$.activity.reviews").isEqualTo(0);
+		json.extractingPath("$.activity.lessonsCompleted").isEqualTo(0);
 	}
 
 	@Test
@@ -70,7 +69,6 @@ class TodayApiIntegrationTests {
 		json.extractingPath("$.paths[0].next.type").isEqualTo("DECK");
 		json.extractingPath("$.paths[0].next.id").isEqualTo("greetings-cards");
 		json.extractingPath("$.activity.lessonsCompleted").isEqualTo(1);
-		json.extractingPath("$.review.unseen").isEqualTo(3);
 
 		assertThat(mvc.put().uri("/api/domains/spanish-example/decks/greetings-cards/completion"))
 			.hasStatus(HttpStatus.NO_CONTENT);
@@ -83,29 +81,11 @@ class TodayApiIntegrationTests {
 	}
 
 	@Test
-	void countsTodaysReviews() {
-		String hola = jdbc.queryForObject("select id::text from card where external_id = 'hola'", String.class);
-		assertThat(mvc.post()
-			.uri("/api/review/answers")
-			.contentType("application/json")
-			.content("{\"cardId\":\"%s\",\"direction\":\"FORWARD\",\"answer\":\"HARD\",\"durationMs\":3000}"
-				.formatted(hola)))
-			.hasStatus(HttpStatus.NO_CONTENT);
-
-		var json = assertThat(mvc.get().uri("/api/today")).bodyJson();
-		json.extractingPath("$.activity.reviews").isEqualTo(1);
-		json.extractingPath("$.activity.reviewSeconds").isEqualTo(3);
-		json.extractingPath("$.review.hard").isEqualTo(1);
-		json.extractingPath("$.review.unseen").isEqualTo(2);
-	}
-
-	@Test
 	void isEmptyWithoutContent() {
 		CatalogTestData.clear(jdbc);
 
 		var json = assertThat(mvc.get().uri("/api/today")).hasStatusOk().bodyJson();
 		json.extractingPath("$.paths").asArray().isEmpty();
-		json.extractingPath("$.review.unseen").isEqualTo(0);
 	}
 
 }

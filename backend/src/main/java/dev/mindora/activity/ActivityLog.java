@@ -1,7 +1,6 @@
 package dev.mindora.activity;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -40,14 +39,8 @@ public class ActivityLog {
 		for (TypeTotal total : events.totalsByType(currentUser.id(), startOfToday, now)) {
 			totals.put(total.type(), total);
 		}
-		return new DayActivity(count(totals, ActivityType.CARD_REVIEWED) + count(totals, ActivityType.CARD_PRACTISED),
-				duration(totals, ActivityType.CARD_REVIEWED).plus(duration(totals, ActivityType.CARD_PRACTISED)),
-				count(totals, ActivityType.LESSON_COMPLETED), count(totals, ActivityType.DECK_COMPLETED));
-	}
-
-	private static Duration duration(Map<ActivityType, TypeTotal> totals, ActivityType type) {
-		TypeTotal total = totals.get(type);
-		return Duration.ofMillis((total != null) ? total.durationMs() : 0);
+		return new DayActivity(count(totals, ActivityType.LESSON_COMPLETED),
+				count(totals, ActivityType.DECK_COMPLETED));
 	}
 
 	private static int count(Map<ActivityType, TypeTotal> totals, ActivityType type) {
@@ -55,11 +48,7 @@ public class ActivityLog {
 		return (total != null) ? total.count().intValue() : 0;
 	}
 
-	/**
-	 * @param reviews answers given to cards
-	 * @param reviewTime time spent answering cards, from the durations the app measured
-	 */
-	public record DayActivity(int reviews, Duration reviewTime, int lessonsCompleted, int decksCompleted) {
+	public record DayActivity(int lessonsCompleted, int decksCompleted) {
 	}
 
 }

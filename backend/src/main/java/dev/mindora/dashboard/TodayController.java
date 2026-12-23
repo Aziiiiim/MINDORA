@@ -23,18 +23,14 @@ import dev.mindora.catalog.PathCatalog.StepKind;
 import dev.mindora.dashboard.NextSteps.NextStep;
 import dev.mindora.dashboard.NextSteps.PathStanding;
 import dev.mindora.progress.ProgressService;
-import dev.mindora.review.ReviewOverview;
-import dev.mindora.review.ReviewOverview.StatusCounts;
 
 /**
- * The screen that opens every day, in a single request: how well the cards are known, where
- * each learning path stands, and what was done today. Read-only: it only composes the other modules.
+ * The screen that opens every day, in a single request: where each learning path stands, and what
+ * was done today. Read-only: it only composes the other modules.
  */
 @RestController
 @RequestMapping(path = "/api/today", produces = MediaType.APPLICATION_JSON_VALUE)
 class TodayController {
-
-	private final ReviewOverview review;
 
 	private final PathCatalog paths;
 
@@ -42,8 +38,7 @@ class TodayController {
 
 	private final ActivityLog activity;
 
-	TodayController(ReviewOverview review, PathCatalog paths, ProgressService progress, ActivityLog activity) {
-		this.review = review;
+	TodayController(PathCatalog paths, ProgressService progress, ActivityLog activity) {
 		this.paths = paths;
 		this.progress = progress;
 		this.activity = activity;
@@ -64,21 +59,10 @@ class TodayController {
 			.map(path -> NextSteps.standing(path, lessonsDone.get(path.domainSlug()), decksDone.get(path.domainSlug())))
 			.map(PathResponse::from)
 			.toList();
-		return new TodayResponse(ReviewResponse.from(review.startedDecks()), pathResponses,
-				ActivityResponse.from(activity.today()));
+		return new TodayResponse(pathResponses, ActivityResponse.from(activity.today()));
 	}
 
-	record TodayResponse(ReviewResponse review, List<PathResponse> paths, ActivityResponse activity) {
-	}
-
-	/** The cards of the decks already started, by status; {@code unseen} are the new ones. */
-	record ReviewResponse(int unseen, int notKnown, int hard, int known, int mastered) {
-
-		static ReviewResponse from(StatusCounts counts) {
-			return new ReviewResponse(counts.unseen(), counts.notKnown(), counts.hard(), counts.known(),
-					counts.mastered());
-		}
-
+	record TodayResponse(List<PathResponse> paths, ActivityResponse activity) {
 	}
 
 	/** @param next the first step not done yet, or null when the whole path is done */
@@ -101,12 +85,10 @@ class TodayController {
 
 	}
 
-	/** @param reviewSeconds time spent answering cards today */
-	record ActivityResponse(int reviews, long reviewSeconds, int lessonsCompleted, int decksCompleted) {
+	record ActivityResponse(int lessonsCompleted, int decksCompleted) {
 
 		static ActivityResponse from(DayActivity day) {
-			return new ActivityResponse(day.reviews(), day.reviewTime().toSeconds(),
-					day.lessonsCompleted(), day.decksCompleted());
+			return new ActivityResponse(day.lessonsCompleted(), day.decksCompleted());
 		}
 
 	}

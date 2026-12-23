@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -75,11 +74,6 @@ public class CardCatalog {
 		return result;
 	}
 
-	/** A reviewable card, if this id names one. */
-	public Optional<ReviewableCard> findReviewable(UUID cardId) {
-		return reviewableCards().stream().filter(card -> card.id().equals(cardId)).findFirst();
-	}
-
 	/** Decks in the order the domain's learning paths list them, followed by the decks they don't list. */
 	private List<UUID> deckOrder(LearningDomain domain, Set<UUID> activeDeckIds) {
 		Set<UUID> order = new LinkedHashSet<>();
@@ -106,7 +100,7 @@ public class CardCatalog {
 
 	/**
 	 * A card that can be reviewed.
-	 * @param reversible whether the card is also reviewed from back to front
+	 * @param reversible whether the card can also be shown back first
 	 * @param note an optional hint shown with the answer
 	 * @param deckId the deck's id from the content files ({@code inbox} for captured cards)
 	 */

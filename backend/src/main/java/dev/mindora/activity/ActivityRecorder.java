@@ -5,7 +5,6 @@ import org.springframework.stereotype.Component;
 
 import dev.mindora.progress.DeckCompleted;
 import dev.mindora.progress.LessonCompleted;
-import dev.mindora.review.CardReviewed;
 
 /**
  * Turns the other modules' events into activity. Listeners run synchronously, inside the
@@ -24,21 +23,15 @@ class ActivityRecorder {
 	}
 
 	@EventListener
-	void on(CardReviewed event) {
-		events.save(new ActivityEvent(event.userId(), ActivityType.CARD_REVIEWED, event.cardId(), event.reviewedAt(),
-				event.durationMs()));
-	}
-
-	@EventListener
 	void on(LessonCompleted event) {
 		events.save(new ActivityEvent(event.userId(), ActivityType.LESSON_COMPLETED, event.lessonId(),
-				event.completedAt(), null));
+				event.completedAt()));
 	}
 
 	@EventListener
 	void on(DeckCompleted event) {
 		events.save(new ActivityEvent(event.userId(), ActivityType.DECK_COMPLETED, event.deckId(),
-				event.completedAt(), null));
+				event.completedAt()));
 	}
 
 }

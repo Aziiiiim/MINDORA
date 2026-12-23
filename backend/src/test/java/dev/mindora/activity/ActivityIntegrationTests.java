@@ -2,7 +2,6 @@ package dev.mindora.activity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Duration;
 import java.time.Instant;
 
 import org.junit.jupiter.api.AfterEach;
@@ -53,18 +52,7 @@ class ActivityIntegrationTests {
 
 	@Test
 	void startsEmpty() {
-		assertThat(activity.today()).isEqualTo(new DayActivity(0, Duration.ZERO, 0, 0));
-	}
-
-	@Test
-	void recordsEveryReviewWithItsDuration() {
-		answerCard(4000);
-		answerCard(null);
-		answerCard(2500);
-
-		DayActivity today = activity.today();
-		assertThat(today.reviews()).isEqualTo(3);
-		assertThat(today.reviewTime()).isEqualTo(Duration.ofMillis(6500));
+		assertThat(activity.today()).isEqualTo(new DayActivity(0, 0));
 	}
 
 	@Test
@@ -96,33 +84,17 @@ class ActivityIntegrationTests {
 	void countsOnlyTheCurrentDayInTheUsersTimeZone() {
 		// The test user's time zone is UTC.
 		clock.set(Instant.parse("2026-03-01T23:59:00Z"));
-		answerCard(1000);
+		completeLesson("greetings");
 
 		clock.set(Instant.parse("2026-03-02T00:01:00Z"));
-		assertThat(activity.today().reviews()).isZero();
+		assertThat(activity.today().lessonsCompleted()).isZero();
 
-		answerCard(1000);
-		assertThat(activity.today().reviews()).isEqualTo(1);
+		completeLesson("numbers");
+		assertThat(activity.today().lessonsCompleted()).isEqualTo(1);
 	}
 
-	@Test
-	void doesNotRecordAnAnswerThatIsRejected() {
-		assertThat(mvc.post()
-			.uri("/api/review/answers")
-			.contentType("application/json")
-			.content("{\"cardId\":\"00000000-0000-0000-0000-000000000000\",\"direction\":\"FORWARD\",\"answer\":\"KNOWN\"}"))
-			.hasStatus(HttpStatus.NOT_FOUND);
-
-		assertThat(activity.today().reviews()).isZero();
-	}
-
-	private void answerCard(Integer durationMs) {
-		String cardId = jdbc.queryForObject("select id::text from card where external_id = 'hola'", String.class);
-		assertThat(mvc.post()
-			.uri("/api/review/answers")
-			.contentType("application/json")
-			.content("{\"cardId\":\"%s\",\"direction\":\"FORWARD\",\"answer\":\"NOT_KNOWN\",\"durationMs\":%s}"
-				.formatted(cardId, durationMs)))
+	private void completeLesson(String lessonId) {
+		assertThat(mvc.put().uri("/api/domains/spanish-example/lessons/%s/completion".formatted(lessonId)))
 			.hasStatus(HttpStatus.NO_CONTENT);
 	}
 

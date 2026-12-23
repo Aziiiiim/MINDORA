@@ -5,19 +5,10 @@ import { PageHeader } from '@/components/PageHeader'
 import { QueryError } from '@/components/QueryError'
 import { Button } from '@/components/ui/button'
 import { spineColor } from '@/features/domains/domainColor'
-import { useReviewDecks, type ReviewDeck } from './api'
+import { deckKey, useReviewDecks, type ReviewDeck } from './api'
 import { Chip } from './Chip'
-import {
-  cardCount,
-  COUNTS,
-  deckKey,
-  DIRECTIONS,
-  sessionPath,
-  STATUS_LABELS,
-  STATUSES,
-  type DrawnStatus,
-  type SessionDirection,
-} from './settings'
+import { buildSession, DIRECTIONS, type SessionDirection } from './session'
+import type { SessionState } from './SessionPage'
 
 const DIRECTION_LABELS: Record<SessionDirection, string> = {
   FORWARD: 'Front first',
@@ -58,28 +49,32 @@ function SessionForm({ decks }: { decks: ReviewDeck[] }) {
   // A deck's page links here with that deck already chosen.
   const [searchParams] = useSearchParams()
   const [chosenDecks, setChosenDecks] = useState<ReadonlySet<string>>(() => new Set(searchParams.getAll('deck')))
-  const [chosenStatuses, setChosenStatuses] = useState<ReadonlySet<DrawnStatus>>(new Set(STATUSES))
-  const [count, setCount] = useState<number | null>(10)
+  // Every card of a chosen deck is picked, except those unticked.
+  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
   const [direction, setDirection] = useState<SessionDirection>('FORWARD')
 
-  const statuses = STATUSES.filter((status) => chosenStatuses.has(status))
   const sessionDecks = decks.filter((deck) => chosenDecks.has(deckKey(deck)))
-  const matching = sessionDecks
-    .flatMap((deck) => statuses.map((status) => cardCount(deck, status)))
-    .reduce((total, cards) => total + cards, 0)
-  const drawn = Math.min(count ?? matching, matching)
-
+  const picked = new Set(
+    sessionDecks.flatMap((deck) => deck.cards.map((card) => card.cardId)).filter((id) => !unticked.has(id)),
+  )
   const started = decks.filter((deck) => deck.started)
   const notStarted = decks.filter((deck) => !deck.started)
+
   const toggleDeck = (key: string) => setChosenDecks(toggled(chosenDecks, key))
+  const setDeckCards = (deck: ReviewDeck, ticked: boolean) => {
+    const next = new Set(unticked)
+    deck.cards.forEach((card) => (ticked ? next.delete(card.cardId) : next.add(card.cardId)))
+    setUnticked(next)
+  }
 
   return (
     <form
       className="grid gap-8"
       onSubmit={(event) => {
         event.preventDefault()
-        if (drawn === 0) return
-        void navigate(sessionPath({ decks: sessionDecks.map(deckKey), statuses, direction, count }))
+        if (picked.size === 0) return
+        const state: SessionState = { cards: buildSession(sessionDecks, picked, direction) }
+        void navigate('/review/session', { state })
       }}
     >
       {started.length > 0 && <DeckList label="Decks" decks={started} chosen={chosenDecks} onToggle={toggleDeck} />}
@@ -87,53 +82,46 @@ function SessionForm({ decks }: { decks: ReviewDeck[] }) {
         <DeckList label="Decks not started yet" decks={notStarted} chosen={chosenDecks} onToggle={toggleDeck} />
       )}
 
-      <Choices label="How many cards">
-        {COUNTS.map((value) => (
-          <Chip key={value ?? 'all'} type="radio" name="count" checked={count === value} onChange={() => setCount(value)}>
-            {value ?? 'All'}
-          </Chip>
-        ))}
-      </Choices>
+      {sessionDecks.map((deck) => (
+        <CardList
+          key={deckKey(deck)}
+          deck={deck}
+          unticked={unticked}
+          onToggle={(cardId) => setUnticked(toggled(unticked, cardId))}
+          onSetAll={(ticked) => setDeckCards(deck, ticked)}
+        />
+      ))}
 
-      <Choices label="Which cards">
-        {STATUSES.map((status) => (
-          <Chip
-            key={status}
-            type="checkbox"
-            name="status"
-            checked={chosenStatuses.has(status)}
-            onChange={() => setChosenStatuses(toggled(chosenStatuses, status))}
-          >
-            {STATUS_LABELS[status]}
-          </Chip>
-        ))}
-      </Choices>
-
-      <Choices label="Side shown">
-        {DIRECTIONS.map((value) => (
-          <Chip
-            key={value}
-            type="radio"
-            name="direction"
-            checked={direction === value}
-            onChange={() => setDirection(value)}
-          >
-            {DIRECTION_LABELS[value]}
-          </Chip>
-        ))}
-      </Choices>
+      {sessionDecks.some((deck) => deck.reversible) && (
+        <fieldset>
+          <legend className="mb-3 text-lg font-semibold">Side shown</legend>
+          <div className="flex flex-wrap gap-2">
+            {DIRECTIONS.map((value) => (
+              <Chip
+                key={value}
+                type="radio"
+                name="direction"
+                checked={direction === value}
+                onChange={() => setDirection(value)}
+              >
+                {DIRECTION_LABELS[value]}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {/* Stays in reach above the phone's tab bar, however long the list. */}
       <Button
         type="submit"
-        disabled={drawn === 0}
+        disabled={picked.size === 0}
         className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] h-12 text-base shadow-lg disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 md:bottom-6"
       >
         {sessionDecks.length === 0
           ? 'Choose a deck'
-          : drawn === 0
-            ? 'No such card in these decks'
-            : `Review ${drawn} ${drawn === 1 ? 'card' : 'cards'}`}
+          : picked.size === 0
+            ? 'Choose a card'
+            : `Review ${picked.size} ${picked.size === 1 ? 'card' : 'cards'}`}
       </Button>
     </form>
   )
@@ -174,7 +162,7 @@ function DeckList({ label, decks, chosen, onToggle }: DeckListProps) {
                 <span className="grid gap-0.5">
                   <span className="font-semibold">{deck.deckTitle}</span>
                   <span className="text-sm text-muted-foreground">
-                    {deck.domainName} · {deckSummary(deck)}
+                    {deck.domainName} · {deck.cards.length} {deck.cards.length === 1 ? 'card' : 'cards'}
                   </span>
                 </span>
               </label>
@@ -193,23 +181,63 @@ function DeckList({ label, decks, chosen, onToggle }: DeckListProps) {
   )
 }
 
-/** E.g. "12 new, 3 not known, 1 mastered". */
-function deckSummary(deck: ReviewDeck): string {
-  return [
-    ...STATUSES.map((status) => ({ cards: cardCount(deck, status), label: STATUS_LABELS[status] })),
-    { cards: deck.counts.mastered, label: STATUS_LABELS.MASTERED },
-  ]
-    .filter(({ cards }) => cards > 0)
-    .map(({ cards, label }) => `${cards} ${label.toLowerCase()}`)
-    .join(', ')
+type CardListProps = {
+  deck: ReviewDeck
+  unticked: ReadonlySet<string>
+  onToggle: (cardId: string) => void
+  onSetAll: (ticked: boolean) => void
 }
 
-function Choices({ label, children }: { label: string; children: ReactNode }) {
+/** The cards of a chosen deck, each one with its checkbox. */
+function CardList({ deck, unticked, onToggle, onSetAll }: CardListProps) {
+  const pickedCount = deck.cards.filter((card) => !unticked.has(card.cardId)).length
+
   return (
-    <fieldset>
-      <legend className="mb-3 text-lg font-semibold">{label}</legend>
-      <div className="flex flex-wrap gap-2">{children}</div>
+    <fieldset aria-label={`Cards of ${deck.deckTitle}`}>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-lg font-semibold">
+          {deck.deckTitle}{' '}
+          <span className="font-normal text-muted-foreground tabular-nums">
+            {pickedCount}/{deck.cards.length}
+          </span>
+        </h2>
+        <div className="flex gap-1">
+          <SmallButton onClick={() => onSetAll(true)} disabled={pickedCount === deck.cards.length}>
+            All
+          </SmallButton>
+          <SmallButton onClick={() => onSetAll(false)} disabled={pickedCount === 0}>
+            None
+          </SmallButton>
+        </div>
+      </div>
+      <ul className="grid divide-y rounded-lg border bg-card">
+        {deck.cards.map((card) => (
+          <li key={card.cardId}>
+            <label className="flex cursor-pointer items-center gap-4 px-4 py-3 hover:bg-accent/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-focus-visible:ring-inset">
+              <input
+                type="checkbox"
+                checked={!unticked.has(card.cardId)}
+                onChange={() => onToggle(card.cardId)}
+                aria-label={card.front}
+                className="size-5 shrink-0 cursor-pointer accent-primary outline-none"
+              />
+              <span className="grid min-w-0 gap-0.5">
+                <span className="font-semibold">{card.front}</span>
+                <span className="text-sm text-muted-foreground">{card.back}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
     </fieldset>
+  )
+}
+
+function SmallButton({ children, ...props }: { children: ReactNode; onClick: () => void; disabled: boolean }) {
+  return (
+    <Button type="button" variant="ghost" className="h-11 px-3 text-muted-foreground" {...props}>
+      {children}
+    </Button>
   )
 }
 

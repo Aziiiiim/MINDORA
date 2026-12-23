@@ -21,13 +21,13 @@ import com.jayway.jsonpath.JsonPath;
 import dev.mindora.IntegrationTest;
 import dev.mindora.TestClock;
 
-/** Quick capture on the example content, whose deck has three cards reviewed both ways. */
+/** Quick capture on the example content, whose deck has three cards. */
 @IntegrationTest
 class CaptureApiIntegrationTests {
 
 	private static final Instant MONDAY_9AM = Instant.parse("2026-03-02T09:00:00Z");
 
-	private static final String INBOX_SESSION = "/api/review/session?deck=spanish-example/inbox&status=NEW&direction=FORWARD";
+	private static final String INBOX_FRONTS = "$[?(@.deckId == 'inbox')].cards[*].front";
 
 	@Autowired
 	private MockMvcTester mvc;
@@ -83,8 +83,9 @@ class CaptureApiIntegrationTests {
 	void isReviewableAtOnceInItsInbox() {
 		capture("spanish-example", "Adiós.", "Goodbye.", null);
 
-		assertThat(mvc.get().uri(INBOX_SESSION)).hasStatusOk().bodyJson()
-			.extractingPath("$[*].prompt")
+		assertThat(mvc.get().uri("/api/review/decks")).hasStatusOk()
+			.bodyJson()
+			.extractingPath(INBOX_FRONTS)
 			.asArray()
 			.containsExactly("Adiós.");
 	}
@@ -102,9 +103,8 @@ class CaptureApiIntegrationTests {
 	}
 
 	@Test
-	void fixesATypoAndKeepsTheReviewHistory() {
+	void fixesATypo() {
 		String id = id(capture("spanish-example", "Adios.", "Goodbye.", null));
-		answer(id);
 
 		assertThat(mvc.put()
 			.uri("/api/captures/" + id)
@@ -114,8 +114,6 @@ class CaptureApiIntegrationTests {
 			.bodyJson()
 			.extractingPath("$.front")
 			.isEqualTo("Adiós.");
-		assertThat(jdbc.queryForObject("select count(*) from review_log where card_id = ?::uuid", Integer.class, id))
-			.isEqualTo(1);
 	}
 
 	@Test
@@ -126,7 +124,7 @@ class CaptureApiIntegrationTests {
 		assertThat(mvc.delete().uri("/api/captures/" + id)).as("idempotent").hasStatus(HttpStatus.NO_CONTENT);
 
 		assertThat(mvc.get().uri("/api/captures")).bodyJson().extractingPath("$").asArray().isEmpty();
-		assertThat(mvc.get().uri(INBOX_SESSION)).bodyJson().extractingPath("$").asArray().isEmpty();
+		assertThat(mvc.get().uri("/api/review/decks")).bodyJson().extractingPath(INBOX_FRONTS).asArray().isEmpty();
 	}
 
 	@Test
@@ -158,14 +156,6 @@ class CaptureApiIntegrationTests {
 			.content("{\"domainSlug\":\"%s\",\"front\":\"%s\",\"back\":\"%s\",\"note\":%s}".formatted(domain, front,
 					back, noteJson))
 			.exchange();
-	}
-
-	private void answer(String cardId) {
-		assertThat(mvc.post()
-			.uri("/api/review/answers")
-			.contentType("application/json")
-			.content("{\"cardId\":\"%s\",\"direction\":\"FORWARD\",\"answer\":\"KNOWN\"}".formatted(cardId)))
-			.hasStatus(HttpStatus.NO_CONTENT);
 	}
 
 	private static String id(MvcTestResult result) {
